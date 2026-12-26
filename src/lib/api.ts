@@ -322,6 +322,21 @@ export async function apiCreateEmployee(
   return json.data;
 }
 
+export async function apiDeleteEmployee(
+  token: string,
+  companyId: string,
+  employeeId: string
+): Promise<void> {
+  const res = await fetch(`${API_BASE_URL}/employees/${encodeURIComponent(employeeId)}`, {
+    method: 'DELETE',
+    headers: tenantHeaders(token, companyId)
+  });
+  const json = await res.json();
+  if (!res.ok) {
+    throw new Error(json?.message ?? 'Failed to delete employee');
+  }
+}
+
 export async function apiCreateInvitation(
   token: string,
   companyId: string,

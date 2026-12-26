@@ -1,5 +1,5 @@
 import { useMemo, useRef, useState, type ChangeEvent, type FormEvent } from 'react';
-import { Copy, Trash2, Upload, UserPlus, Users } from 'lucide-react';
+import { Copy, Eye, Trash2, Upload, UserPlus, Users } from 'lucide-react';
 import { toast } from 'sonner';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Badge } from '@/components/ui/badge';
@@ -29,12 +29,18 @@ import {
   SelectTrigger,
   SelectValue
 } from '@/components/ui/select';
-import { apiCreateEmployee, type EmployeeItem, type TenantOverviewData } from '@/lib/api';
+import {
+  apiCreateEmployee,
+  apiDeleteEmployee,
+  type EmployeeItem,
+  type TenantOverviewData
+} from '@/lib/api';
 import { useI18n } from '@/lib/i18n';
 
 interface EmployeesViewProps {
   token: string;
   companyId: string;
+  currentUserId: string;
   overview: TenantOverviewData;
   isOnline: boolean;
   onRefresh: () => Promise<void>;
@@ -83,14 +89,18 @@ async function resizePhotoToDataUrl(file: File): Promise<string> {
 export function EmployeesView({
   token,
   companyId,
+  currentUserId,
   overview,
   isOnline,
   onRefresh
 }: EmployeesViewProps) {
-  const { t } = useI18n();
+  const { locale, t } = useI18n();
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   const [open, setOpen] = useState(false);
+  const [detailEmployee, setDetailEmployee] = useState<EmployeeItem | null>(null);
+  const [deleteTarget, setDeleteTarget] = useState<EmployeeItem | null>(null);
+  const [deleting, setDeleting] = useState(false);
   const [name, setName] = useState('');
   const [usernamePrefix, setUsernamePrefix] = useState('');
   const [email, setEmail] = useState('');
@@ -199,9 +209,52 @@ export function EmployeesView({
             </Badge>
           )
         }
-      )
+      ),
+      employeeCol.display({
+        id: 'actions',
+        enableHiding: false,
+        meta: {
+          label: t('employees.colActions'),
+          headerClassName: 'text-right w-[92px]',
+          className: 'text-right'
+        },
+        header: () => <span>{t('employees.colActions')}</span>,
+        cell: ({ row }) => {
+          const emp = row.original;
+          const isSelf = emp.userId === currentUserId;
+          return (
+            <div className="flex items-center justify-end gap-1">
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon"
+                className="size-8"
+                onClick={() => setDetailEmployee(emp)}
+                aria-label={t('employees.viewDetails')}
+                title={t('employees.viewDetails')}
+              >
+                <Eye className="size-3.5" />
+              </Button>
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon"
+                className="size-8 text-muted-foreground hover:text-destructive hover:bg-destructive/10"
+                disabled={!isOnline || isSelf}
+                onClick={() => setDeleteTarget(emp)}
+                aria-label={
+                  isSelf ? t('employees.cannotDeleteSelf') : t('employees.deleteAction')
+                }
+                title={isSelf ? t('employees.cannotDeleteSelf') : t('employees.deleteAction')}
+              >
+                <Trash2 className="size-3.5" />
+              </Button>
+            </div>
+          );
+        }
+      })
     ],
-    [t]
+    [currentUserId, isOnline, t]
   );
 
   function resetForm() {
@@ -264,6 +317,22 @@ export function EmployeesView({
   async function copyValue(value: string, messageKey: 'employees.copiedUsername' | 'employees.copiedPassword') {
     await navigator.clipboard.writeText(value);
     toast.success(t(messageKey));
+  }
+
+  async function handleConfirmDelete() {
+    if (!deleteTarget) return;
+    setDeleting(true);
+    try {
+      await apiDeleteEmployee(token, companyId, deleteTarget.id);
+      toast.success(t('employees.deletedToast', { name: deleteTarget.name }));
+      if (detailEmployee?.id === deleteTarget.id) setDetailEmployee(null);
+      setDeleteTarget(null);
+      await onRefresh();
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : t('employees.deleteError'));
+    } finally {
+      setDeleting(false);
+    }
   }
 
   return (
@@ -578,6 +647,189 @@ export function EmployeesView({
           />
         </CardContent>
       </Card>
+
+      {/* Employee Details Modal (compact & mobile-scrollable) */}
+      <Dialog
+        open={Boolean(detailEmployee)}
+        onOpenChange={(v) => {
+          if (!v) setDetailEmployee(null);
+        }}
+      >
+        <DialogContent className="sm:max-w-md">
+          {detailEmployee && (
+            <>
+              <DialogHeader className="gap-1 pr-6 text-left">
+                <DialogTitle className="text-base">{t('employees.detailTitle')}</DialogTitle>
+                <DialogDescription className="text-xs">
+                  {t('employees.detailDesc', { name: detailEmployee.name })}
+                </DialogDescription>
+              </DialogHeader>
+
+              <div className="space-y-3 pt-1">
+                <div className="flex items-center gap-3 rounded-lg border border-border bg-muted/40 p-3">
+                  <Avatar className="size-12 shrink-0 border border-border">
+                    {detailEmployee.photoUrl && (
+                      <AvatarImage src={detailEmployee.photoUrl} alt={detailEmployee.name} />
+                    )}
+                    <AvatarFallback className="text-sm font-medium">
+                      {getInitials(detailEmployee.name)}
+                    </AvatarFallback>
+                  </Avatar>
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate text-sm font-semibold">{detailEmployee.name}</p>
+                    <p className="font-mono text-xs text-muted-foreground">
+                      {detailEmployee.employeeCode}
+                    </p>
+                  </div>
+                  <Badge variant="outline" className="shrink-0 capitalize text-[11px]">
+                    {detailEmployee.employmentStatus}
+                  </Badge>
+                </div>
+
+                <div className="grid gap-2 sm:grid-cols-2 text-xs">
+                  <div className="rounded-md border border-border p-2.5 sm:col-span-2 flex items-center justify-between gap-2">
+                    <div className="min-w-0">
+                      <p className="text-[11px] text-muted-foreground">
+                        {t('employees.createdUsername')}
+                      </p>
+                      <p className="truncate font-mono font-medium mt-0.5">
+                        @{detailEmployee.username}
+                      </p>
+                    </div>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="icon"
+                      className="size-7 shrink-0"
+                      onClick={() => copyValue(detailEmployee.username, 'employees.copiedUsername')}
+                      aria-label={t('employees.createdUsername')}
+                    >
+                      <Copy className="size-3.5" />
+                    </Button>
+                  </div>
+
+                  <div className="rounded-md border border-border p-2.5 min-w-0">
+                    <p className="text-[11px] text-muted-foreground">{t('common.email')}</p>
+                    <p className="truncate font-medium mt-0.5">
+                      {detailEmployee.email ?? t('employees.detailNotSet')}
+                    </p>
+                  </div>
+
+                  <div className="rounded-md border border-border p-2.5 min-w-0">
+                    <p className="text-[11px] text-muted-foreground">{t('common.phone')}</p>
+                    <p className="truncate font-medium mt-0.5">
+                      {detailEmployee.phone ?? t('employees.detailNotSet')}
+                    </p>
+                  </div>
+
+                  <div className="rounded-md border border-border p-2.5">
+                    <p className="text-[11px] text-muted-foreground">{t('common.billing')}</p>
+                    <p className="font-medium mt-0.5">
+                      {detailEmployee.countsForBilling
+                        ? t('employees.seatCounted')
+                        : t('employees.seatExcluded')}
+                    </p>
+                  </div>
+
+                  <div className="rounded-md border border-border p-2.5">
+                    <p className="text-[11px] text-muted-foreground">
+                      {t('employees.detailJoined')}
+                    </p>
+                    <p className="font-medium mt-0.5">
+                      {new Date(detailEmployee.joinedAt).toLocaleDateString(
+                        locale === 'id' ? 'id-ID' : 'en-US',
+                        { day: '2-digit', month: 'short', year: 'numeric' }
+                      )}
+                    </p>
+                  </div>
+
+                  <div className="rounded-md border border-border p-2.5 sm:col-span-2">
+                    <p className="text-[11px] text-muted-foreground">{t('common.roles')}</p>
+                    <div className="mt-1.5 flex flex-wrap gap-1.5">
+                      {detailEmployee.roles.map((r) => (
+                        <Badge key={r} variant="secondary" className="text-[11px]">
+                          {r}
+                        </Badge>
+                      ))}
+                    </div>
+                  </div>
+
+                  <div className="rounded-md border border-border p-2.5 sm:col-span-2">
+                    <p className="text-[11px] text-muted-foreground">{t('nav.branches')}</p>
+                    <p className="font-medium mt-0.5">
+                      {detailEmployee.branches.length > 0
+                        ? detailEmployee.branches
+                            .map((b) => `${b.branchName} (${b.branchCode})`)
+                            .join(', ')
+                        : t('common.none')}
+                    </p>
+                  </div>
+                </div>
+              </div>
+
+              <DialogFooter className="pt-1.5 sm:justify-between">
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  className="text-destructive border-destructive/30 hover:bg-destructive/10 hover:text-destructive"
+                  disabled={!isOnline || detailEmployee.userId === currentUserId}
+                  onClick={() => setDeleteTarget(detailEmployee)}
+                >
+                  <Trash2 className="size-3.5 mr-1.5" />
+                  {t('employees.deleteConfirm')}
+                </Button>
+                <Button type="button" size="sm" onClick={() => setDetailEmployee(null)}>
+                  {t('common.done')}
+                </Button>
+              </DialogFooter>
+            </>
+          )}
+        </DialogContent>
+      </Dialog>
+
+      {/* Delete Confirmation Modal */}
+      <Dialog
+        open={Boolean(deleteTarget)}
+        onOpenChange={(v) => {
+          if (!v && !deleting) setDeleteTarget(null);
+        }}
+      >
+        <DialogContent className="sm:max-w-sm">
+          <DialogHeader className="gap-1.5 pr-6 text-left">
+            <DialogTitle className="text-base">{t('employees.deleteTitle')}</DialogTitle>
+            <DialogDescription className="text-xs leading-relaxed">
+              {deleteTarget
+                ? t('employees.deleteDesc', {
+                    name: deleteTarget.name,
+                    username: deleteTarget.username,
+                    company: overview.company.name
+                  })
+                : ''}
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter className="pt-2">
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              disabled={deleting}
+              onClick={() => setDeleteTarget(null)}
+            >
+              {t('common.cancel')}
+            </Button>
+            <Button
+              type="button"
+              variant="destructive"
+              size="sm"
+              disabled={deleting}
+              onClick={() => void handleConfirmDelete()}
+            >
+              {deleting ? t('employees.deleting') : t('employees.deleteConfirm')}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

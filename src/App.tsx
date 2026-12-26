@@ -182,6 +182,7 @@ export default function App() {
           <EmployeesView
             token={session.token}
             companyId={overview.company.id}
+            currentUserId={session.user.id}
             overview={overview}
             isOnline={isOnline}
             onRefresh={refreshOverview}
