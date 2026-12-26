@@ -243,7 +243,7 @@ export function AccountView({
                     </TableHeader>
                     <TableBody>
                       <TableRow>
-                        <TableCell colSpan={5} className="text-center py-10 space-y-1">
+                        <TableCell colSpan={5} className="whitespace-normal text-center py-10 px-4 space-y-1">
                           <p className="text-xs font-medium">{t('account.invoicesEmptyTitle')}</p>
                           <p className="text-[11px] text-muted-foreground">
                             {t('account.invoicesEmptyDesc')}
