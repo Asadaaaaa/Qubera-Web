@@ -244,7 +244,7 @@ const en = {
   // Section titles (Header / Breadcrumb)
   'title.overview': 'Overview',
   'title.branches': 'Branch Management',
-  'title.employees': 'Employee Directory & Invitations',
+  'title.employees': 'Employees',
   'title.roles': 'Roles & RBAC',
   'title.attendance': 'Attendance',
   'title.payroll': 'Payroll',
@@ -677,7 +677,7 @@ const id: Record<TranslationKey, string> = {
   // Section titles (Header / Breadcrumb)
   'title.overview': 'Overview',
   'title.branches': 'Manajemen Cabang',
-  'title.employees': 'Direktori Pegawai & Undangan',
+  'title.employees': 'Pegawai',
   'title.roles': 'Role & RBAC',
   'title.attendance': 'Kehadiran',
   'title.payroll': 'Penggajian',

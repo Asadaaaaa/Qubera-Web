@@ -1,0 +1,10 @@
+# Qubera-Dashboard Rules
+
+- **Stack & Theme:** Vite + React 19 + TypeScript + Tailwind CSS v4 + official `shadcn/ui` `new-york-v4` blocks + pure **tweakcn Vercel monochrome** palette (Light & Dark Mode) + real Qubera light/dark PNG logos.
+- **i18n:** Every user-facing string uses `useI18n()` with **`EN` and `ID`**, default **`EN`**.
+- **Routing & Shell:** `/` = Landing Page, `/login` = Sign In only (no Register tab; `/login?demo=1` autofills demo credentials from `.env`), `/dashboard` = protected `sidebar-07` with only `Organization` and `Human Resource` (`Users` icon). Account Settings lives in the footer profile dropdown (`Account`, `Qubera Subscription`, `Preferences`, `Security`). No header language switcher, no `Workspace` sidebar group.
+- **Tables:** Every dashboard table MUST use the reusable shadcn `DataTable` (`src/components/ui/data-table.tsx`) built on **`@tanstack/react-table` v9** (`useTable` + `tableFeatures` — never legacy v8 APIs).
+- **Modals & Responsiveness:** Every dialog/modal MUST fit compactly on desktop and stay scrollable/responsive on mobile (`w-[calc(100%-1.5rem)]`, `max-h-[calc(100dvh-2rem)]`, `overflow-y-auto`, tight gaps/padding, `sm:grid-cols-2` where sensible).
+- **Employees UI:** Use **`Add Employee`** (not `Invite Employee`) with optional photo upload (client-resized `256×256` JPEG), required name, required username with inline `-{company_slug_underscore}` suffix preview, optional email/phone/password.
+- **Landing Performance & Copy:** Keep slow horizontal monochrome wave ribbons (Three.js GLSL, `pixelRatio: 1`, `antialias: false`, `IntersectionObserver` + `visibilitychange` auto-pause). Avoid `backdrop-blur-xl` on animated layers/cards. Keep Hero as `Next-Gen ERP` / `for a Future Business` with `Try Demo` CTA (navbar stays `Sign In`), interactive `#pricing` with `Try Demo` + `Ask For Trial` and exact 5 checklist points without pilot/min-seat disclaimers, and footer `Contact Us` (WhatsApp + Email).
+- **Networking & Secrets:** Use relative `/primary/v1` via Vite dev proxy (`vite.config.ts`). Never hardcode or commit passwords/secrets in tracked files.

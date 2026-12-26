@@ -291,12 +291,12 @@ export function EmployeesView({
                 {t('employees.addButton')}
               </Button>
             </DialogTrigger>
-            <DialogContent className="sm:max-w-lg">
-              <DialogHeader>
-                <DialogTitle>
+            <DialogContent className="sm:max-w-md">
+              <DialogHeader className="gap-1 pr-6 text-left">
+                <DialogTitle className="text-base">
                   {createdInfo ? t('employees.createdTitle') : t('employees.addDialogTitle')}
                 </DialogTitle>
-                <DialogDescription>
+                <DialogDescription className="text-xs">
                   {createdInfo
                     ? t('employees.createdDesc', { name: createdInfo.name })
                     : t('employees.addDialogDesc', { company: overview.company.name })}
@@ -304,9 +304,9 @@ export function EmployeesView({
               </DialogHeader>
 
               {createdInfo ? (
-                <div className="space-y-4 py-2">
-                  <div className="flex items-center gap-3 rounded-lg border border-border bg-muted/40 p-3">
-                    <Avatar className="size-10 shrink-0">
+                <div className="space-y-3 pt-1">
+                  <div className="flex items-center gap-3 rounded-lg border border-border bg-muted/40 p-2.5">
+                    <Avatar className="size-9 shrink-0">
                       {createdInfo.photoUrl && (
                         <AvatarImage src={createdInfo.photoUrl} alt={createdInfo.name} />
                       )}
@@ -322,66 +322,67 @@ export function EmployeesView({
                     </div>
                   </div>
 
-                  <div className="grid gap-1.5">
-                    <Label>{t('employees.createdUsername')}</Label>
+                  <div className="grid gap-1">
+                    <Label className="text-xs">{t('employees.createdUsername')}</Label>
                     <div className="flex items-center gap-2">
-                      <Input readOnly value={createdInfo.username} className="font-mono text-xs" />
+                      <Input readOnly value={createdInfo.username} className="h-8 font-mono text-xs" />
                       <Button
                         type="button"
                         variant="outline"
                         size="icon"
+                        className="size-8 shrink-0"
                         onClick={() => copyValue(createdInfo.username, 'employees.copiedUsername')}
                       >
-                        <Copy className="size-4" />
+                        <Copy className="size-3.5" />
                       </Button>
                     </div>
                   </div>
 
                   {createdInfo.temporaryPassword && (
-                    <div className="grid gap-1.5">
-                      <Label>{t('employees.createdTempPassword')}</Label>
+                    <div className="grid gap-1">
+                      <Label className="text-xs">{t('employees.createdTempPassword')}</Label>
                       <div className="flex items-center gap-2">
                         <Input
                           readOnly
                           value={createdInfo.temporaryPassword}
-                          className="font-mono text-xs"
+                          className="h-8 font-mono text-xs"
                         />
                         <Button
                           type="button"
                           variant="outline"
                           size="icon"
+                          className="size-8 shrink-0"
                           onClick={() =>
                             copyValue(createdInfo.temporaryPassword!, 'employees.copiedPassword')
                           }
                         >
-                          <Copy className="size-4" />
+                          <Copy className="size-3.5" />
                         </Button>
                       </div>
-                      <p className="text-xs text-muted-foreground">
+                      <p className="text-[11px] text-muted-foreground">
                         {t('employees.createdTempNote')}
                       </p>
                     </div>
                   )}
 
-                  <DialogFooter>
-                    <Button type="button" onClick={() => setOpen(false)}>
+                  <DialogFooter className="pt-1">
+                    <Button type="button" size="sm" onClick={() => setOpen(false)}>
                       {t('common.done')}
                     </Button>
                   </DialogFooter>
                 </div>
               ) : (
-                <form onSubmit={handleAddEmployee} className="grid gap-4 py-2">
+                <form onSubmit={handleAddEmployee} className="grid gap-2.5 pt-1">
                   {/* Optional Photo Upload */}
-                  <div className="flex items-center gap-4">
-                    <Avatar className="size-14 border border-border">
+                  <div className="flex items-center gap-3">
+                    <Avatar className="size-11 shrink-0 border border-border">
                       {photoUrl && <AvatarImage src={photoUrl} alt={name || 'Preview'} />}
-                      <AvatarFallback className="text-sm font-medium">
-                        {name.trim() ? getInitials(name) : <Users className="size-5 text-muted-foreground" />}
+                      <AvatarFallback className="text-xs font-medium">
+                        {name.trim() ? getInitials(name) : <Users className="size-4 text-muted-foreground" />}
                       </AvatarFallback>
                     </Avatar>
-                    <div className="space-y-1.5">
-                      <Label className="text-xs">{t('employees.photoLabel')}</Label>
-                      <div className="flex flex-wrap items-center gap-2">
+                    <div className="min-w-0 flex-1 space-y-1">
+                      <div className="flex flex-wrap items-center gap-1.5">
                         <input
                           ref={fileInputRef}
                           type="file"
@@ -393,10 +394,10 @@ export function EmployeesView({
                           type="button"
                           variant="outline"
                           size="sm"
-                          className="h-8 gap-1.5 text-xs"
+                          className="h-7 gap-1.5 px-2.5 text-xs"
                           onClick={() => fileInputRef.current?.click()}
                         >
-                          <Upload className="size-3.5" />
+                          <Upload className="size-3" />
                           <span>{t('employees.photoUpload')}</span>
                         </Button>
                         {photoUrl && (
@@ -404,36 +405,43 @@ export function EmployeesView({
                             type="button"
                             variant="ghost"
                             size="sm"
-                            className="h-8 gap-1 text-xs text-muted-foreground"
+                            className="h-7 gap-1 px-2 text-xs text-muted-foreground"
                             onClick={() => {
                               setPhotoUrl(null);
                               if (fileInputRef.current) fileInputRef.current.value = '';
                             }}
                           >
-                            <Trash2 className="size-3.5" />
+                            <Trash2 className="size-3" />
                             <span>{t('employees.photoRemove')}</span>
                           </Button>
                         )}
                       </div>
-                      <p className="text-[11px] text-muted-foreground">{t('employees.photoHint')}</p>
+                      <p className="text-[11px] leading-tight text-muted-foreground">
+                        {t('employees.photoHint')}
+                      </p>
                     </div>
                   </div>
 
                   {/* Name */}
-                  <div className="grid gap-2">
-                    <Label htmlFor="emp-name">{t('employees.nameLabel')}</Label>
+                  <div className="grid gap-1">
+                    <Label htmlFor="emp-name" className="text-xs">
+                      {t('employees.nameLabel')}
+                    </Label>
                     <Input
                       id="emp-name"
                       placeholder={t('employees.namePlaceholder')}
                       value={name}
                       onChange={(e) => setName(e.target.value)}
+                      className="h-8 text-sm"
                       required
                     />
                   </div>
 
                   {/* Username + automatic company slug suffix */}
-                  <div className="grid gap-1.5">
-                    <Label htmlFor="emp-username">{t('employees.usernameLabel')}</Label>
+                  <div className="grid gap-1">
+                    <Label htmlFor="emp-username" className="text-xs">
+                      {t('employees.usernameLabel')}
+                    </Label>
                     <div className="flex items-stretch rounded-md border border-input bg-transparent shadow-xs focus-within:border-ring focus-within:ring-[3px] focus-within:ring-ring/50 overflow-hidden">
                       <input
                         id="emp-username"
@@ -441,46 +449,48 @@ export function EmployeesView({
                         placeholder={t('employees.usernamePlaceholder')}
                         value={usernamePrefix}
                         onChange={(e) => setUsernamePrefix(sanitizePrefix(e.target.value))}
-                        className="h-9 min-w-0 flex-1 bg-transparent px-3 text-sm outline-none placeholder:text-muted-foreground"
+                        className="h-8 min-w-0 flex-1 bg-transparent px-2.5 text-sm outline-none placeholder:text-muted-foreground"
                         required
                       />
-                      <span className="flex shrink-0 items-center border-l border-border bg-muted px-2.5 font-mono text-xs text-muted-foreground">
+                      <span className="flex shrink-0 items-center border-l border-border bg-muted px-2 font-mono text-[11px] text-muted-foreground">
                         -{companySuffix}
                       </span>
                     </div>
-                    <p className="text-[11px] text-muted-foreground">
+                    <p className="text-[11px] leading-tight text-muted-foreground">
                       {t('employees.usernamePreview')}{' '}
                       <span className="font-mono text-foreground">{previewUsername}</span>
                     </p>
                   </div>
 
                   {/* Role & Branch */}
-                  <div className="grid gap-3 sm:grid-cols-2">
-                    <div className="grid gap-2">
-                      <Label>{t('common.role')}</Label>
+                  <div className="grid gap-2.5 sm:grid-cols-2">
+                    <div className="grid gap-1">
+                      <Label className="text-xs">{t('common.role')}</Label>
                       <Select value={roleSlug} onValueChange={setRoleSlug}>
-                        <SelectTrigger>
+                        <SelectTrigger size="sm" className="w-full text-xs">
                           <SelectValue />
                         </SelectTrigger>
                         <SelectContent>
                           {overview.roles.map((r) => (
-                            <SelectItem key={r.id} value={r.slug}>
+                            <SelectItem key={r.id} value={r.slug} className="text-xs">
                               {r.name} ({r.slug})
                             </SelectItem>
                           ))}
                         </SelectContent>
                       </Select>
                     </div>
-                    <div className="grid gap-2">
-                      <Label>{t('employees.branchAssignLabel')}</Label>
+                    <div className="grid gap-1">
+                      <Label className="text-xs">{t('employees.branchAssignLabel')}</Label>
                       <Select value={branchId} onValueChange={setBranchId}>
-                        <SelectTrigger>
+                        <SelectTrigger size="sm" className="w-full text-xs">
                           <SelectValue />
                         </SelectTrigger>
                         <SelectContent>
-                          <SelectItem value="none">{t('common.none')}</SelectItem>
+                          <SelectItem value="none" className="text-xs">
+                            {t('common.none')}
+                          </SelectItem>
                           {overview.branches.map((b) => (
-                            <SelectItem key={b.id} value={b.id}>
+                            <SelectItem key={b.id} value={b.id} className="text-xs">
                               {b.name} ({b.code})
                             </SelectItem>
                           ))}
@@ -490,32 +500,40 @@ export function EmployeesView({
                   </div>
 
                   {/* Optional Email & Phone */}
-                  <div className="grid gap-3 sm:grid-cols-2">
-                    <div className="grid gap-2">
-                      <Label htmlFor="emp-email">{t('employees.emailOptionalLabel')}</Label>
+                  <div className="grid gap-2.5 sm:grid-cols-2">
+                    <div className="grid gap-1">
+                      <Label htmlFor="emp-email" className="text-xs">
+                        {t('employees.emailOptionalLabel')}
+                      </Label>
                       <Input
                         id="emp-email"
                         type="email"
                         placeholder={t('employees.emailPlaceholder')}
                         value={email}
                         onChange={(e) => setEmail(e.target.value)}
+                        className="h-8 text-xs"
                       />
                     </div>
-                    <div className="grid gap-2">
-                      <Label htmlFor="emp-phone">{t('employees.phoneOptionalLabel')}</Label>
+                    <div className="grid gap-1">
+                      <Label htmlFor="emp-phone" className="text-xs">
+                        {t('employees.phoneOptionalLabel')}
+                      </Label>
                       <Input
                         id="emp-phone"
                         type="tel"
                         placeholder={t('employees.phonePlaceholder')}
                         value={phone}
                         onChange={(e) => setPhone(e.target.value)}
+                        className="h-8 text-xs"
                       />
                     </div>
                   </div>
 
                   {/* Optional Initial Password */}
-                  <div className="grid gap-1.5">
-                    <Label htmlFor="emp-password">{t('employees.passwordOptionalLabel')}</Label>
+                  <div className="grid gap-1">
+                    <Label htmlFor="emp-password" className="text-xs">
+                      {t('employees.passwordOptionalLabel')}
+                    </Label>
                     <Input
                       id="emp-password"
                       type="password"
@@ -524,17 +542,23 @@ export function EmployeesView({
                       value={password}
                       onChange={(e) => setPassword(e.target.value)}
                       minLength={8}
+                      className="h-8 text-xs"
                     />
-                    <p className="text-[11px] text-muted-foreground">
+                    <p className="text-[11px] leading-tight text-muted-foreground">
                       {t('employees.passwordOptionalHint')}
                     </p>
                   </div>
 
-                  <DialogFooter>
-                    <Button type="button" variant="outline" onClick={() => setOpen(false)}>
+                  <DialogFooter className="pt-1.5">
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      onClick={() => setOpen(false)}
+                    >
                       {t('common.cancel')}
                     </Button>
-                    <Button type="submit" disabled={submitting}>
+                    <Button type="submit" size="sm" disabled={submitting}>
                       {submitting ? t('employees.adding') : t('employees.submitAdd')}
                     </Button>
                   </DialogFooter>
