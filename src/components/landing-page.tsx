@@ -6,6 +6,7 @@ import {
   ArrowRight,
   Building2,
   Camera,
+  Check,
   CheckCircle2,
   Clock,
   Mail,
@@ -55,7 +56,7 @@ const MARQUEE_ITEMS = [
 
 export function LandingPage({ isAuthenticated, onNavigate }: LandingPageProps) {
   const { theme, toggleTheme } = useTheme();
-  const { t } = useI18n();
+  const { locale, t } = useI18n();
 
   const [checks, setChecks] = useState({
     gps: true,
@@ -64,6 +65,19 @@ export function LandingPage({ isAuthenticated, onNavigate }: LandingPageProps) {
     photo: false
   });
   const activeCount = Object.values(checks).filter(Boolean).length;
+
+  const [seats, setSeats] = useState(5);
+  const pricePerSeat = 15000;
+  const estimatedMonthly = seats * pricePerSeat;
+  const formattedPricePerSeat =
+    locale === 'id' ? 'Rp 15.000' : 'Rp 15,000';
+  const formattedMonthly = `Rp ${estimatedMonthly.toLocaleString(locale === 'id' ? 'id-ID' : 'en-US')}`;
+  const trialMessage = encodeURIComponent(
+    locale === 'id'
+      ? `Halo Qubera, saya ingin mengajukan trial 14 hari untuk sekitar ${seats} pegawai.`
+      : `Hello Qubera, I'd like to request a 14-day trial for around ${seats} employees.`
+  );
+  const trialWhatsappUrl = `https://wa.me/6285891851126?text=${trialMessage}`;
 
   const rootRef = useRef<HTMLDivElement>(null);
   const lenisRef = useRef<Lenis | null>(null);
@@ -865,11 +879,11 @@ export function LandingPage({ isAuthenticated, onNavigate }: LandingPageProps) {
           </div>
         </section>
 
-        {/* 9. FINAL PRICING CTA CARD */}
+        {/* 9. PRICING SECTION — Real Per-Seat Pricing + Interactive Estimator + Try Demo / Ask For Trial */}
         <section id="pricing" className="mx-auto max-w-6xl px-6 pb-20">
           <div className="split-reveal relative overflow-hidden rounded-3xl border border-border bg-card p-8 md:p-12">
-            <div className="relative grid gap-10 lg:grid-cols-[0.82fr_1.18fr] items-center">
-              <div className="space-y-4">
+            <div className="relative grid gap-10 lg:grid-cols-[0.88fr_1.12fr] items-center">
+              <div className="space-y-5">
                 <Badge variant="outline" className="rounded-full text-[11px]">
                   {t('landing.pricingEyebrow')}
                 </Badge>
@@ -879,22 +893,131 @@ export function LandingPage({ isAuthenticated, onNavigate }: LandingPageProps) {
                 <p className="text-sm text-muted-foreground leading-relaxed">
                   {t('landing.pricingDesc')}
                 </p>
-                <div className="pt-2">
+
+                <ul className="grid gap-2.5 pt-1 sm:grid-cols-2 lg:grid-cols-1">
+                  {[
+                    t('landing.pricingFeature1'),
+                    t('landing.pricingFeature2'),
+                    t('landing.pricingFeature3'),
+                    t('landing.pricingFeature4'),
+                    t('landing.pricingFeature5'),
+                    t('landing.pricingFeature6')
+                  ].map((item) => (
+                    <li key={item} className="flex items-start gap-2.5 text-xs text-foreground/90">
+                      <span className="mt-0.5 flex size-4 shrink-0 items-center justify-center rounded-full bg-secondary text-secondary-foreground">
+                        <Check className="size-2.5" />
+                      </span>
+                      <span className="leading-relaxed">{item}</span>
+                    </li>
+                  ))}
+                </ul>
+
+                <div className="flex flex-wrap items-center gap-3 pt-2">
                   <Button
                     type="button"
                     size="lg"
                     className="rounded-full px-7 gap-2"
                     onClick={() => onNavigate(isAuthenticated ? '/dashboard' : '/login')}
                   >
-                    <span>
-                      {isAuthenticated ? t('landing.ctaDashboard') : t('landing.ctaPrimary')}
-                    </span>
+                    <span>{t('landing.pricingTryDemo')}</span>
                     <ArrowRight className="size-4" />
+                  </Button>
+                  <Button
+                    asChild
+                    size="lg"
+                    variant="outline"
+                    className="rounded-full px-7 gap-2"
+                  >
+                    <a
+                      href={trialWhatsappUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      title="wa.me/6285891851126"
+                    >
+                      <MessageCircle className="size-4" />
+                      <span>{t('landing.pricingAskTrial')}</span>
+                    </a>
                   </Button>
                 </div>
               </div>
-              <div className="split-mockup-parallax md:translate-x-4 md:translate-y-4 will-change-transform">
-                <DashboardMockup compact />
+
+              {/* Per-Seat Pricing Card + Live Estimator */}
+              <div className="rounded-2xl border border-border bg-background p-6 md:p-8 space-y-6 shadow-sm">
+                <div className="flex flex-wrap items-baseline justify-between gap-3 border-b border-border pb-6">
+                  <div>
+                    <div className="flex flex-wrap items-baseline gap-2">
+                      <span className="text-4xl sm:text-5xl font-semibold tracking-[-0.04em] tabular-nums">
+                        {formattedPricePerSeat}
+                      </span>
+                      <span className="text-xs sm:text-sm text-muted-foreground">
+                        {t('landing.pricingPerSeat')}
+                      </span>
+                    </div>
+                    <p className="mt-2 text-xs text-muted-foreground">
+                      {t('landing.pricingMinSeats')}
+                    </p>
+                  </div>
+                </div>
+
+                <div className="space-y-4">
+                  <div className="flex items-center justify-between gap-3">
+                    <label
+                      htmlFor="qubera-seat-slider"
+                      className="text-xs font-medium text-muted-foreground"
+                    >
+                      {t('landing.pricingEstimatorLabel')}
+                    </label>
+                    <span className="rounded-full border border-border bg-muted px-3 py-1 font-mono text-xs font-medium tabular-nums">
+                      {seats} {t('landing.pricingSeatsUnit')}
+                    </span>
+                  </div>
+
+                  <input
+                    id="qubera-seat-slider"
+                    type="range"
+                    min={5}
+                    max={100}
+                    step={1}
+                    value={seats}
+                    onChange={(e) => setSeats(Number(e.target.value))}
+                    className="h-1.5 w-full cursor-pointer appearance-none rounded-full bg-secondary [&::-webkit-slider-thumb]:size-4 [&::-webkit-slider-thumb]:appearance-none [&::-webkit-slider-thumb]:rounded-full [&::-webkit-slider-thumb]:bg-primary [&::-webkit-slider-thumb]:border-2 [&::-webkit-slider-thumb]:border-background [&::-webkit-slider-thumb]:shadow-sm [&::-moz-range-thumb]:size-4 [&::-moz-range-thumb]:rounded-full [&::-moz-range-thumb]:bg-primary [&::-moz-range-thumb]:border-2 [&::-moz-range-thumb]:border-background"
+                  />
+
+                  <div className="flex flex-wrap items-center gap-2">
+                    {[5, 15, 30, 50, 100].map((preset) => (
+                      <button
+                        key={preset}
+                        type="button"
+                        onClick={() => setSeats(preset)}
+                        className={`rounded-full border px-3 py-1 font-mono text-[11px] tabular-nums transition-colors cursor-pointer ${
+                          seats === preset
+                            ? 'border-foreground bg-primary text-primary-foreground'
+                            : 'border-border bg-card text-muted-foreground hover:text-foreground'
+                        }`}
+                      >
+                        {preset}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                <div className="rounded-xl border border-border bg-card p-5 space-y-1.5">
+                  <p className="text-xs text-muted-foreground">
+                    {t('landing.pricingMonthlyLabel')}
+                  </p>
+                  <div className="flex flex-wrap items-baseline justify-between gap-2">
+                    <span className="text-3xl font-semibold tracking-[-0.03em] tabular-nums">
+                      {formattedMonthly}
+                    </span>
+                    <span className="text-xs text-muted-foreground">
+                      {seats} × {formattedPricePerSeat} {t('landing.pricingPerMonthSuffix')}
+                    </span>
+                  </div>
+                </div>
+
+                <p className="text-[11px] text-muted-foreground">
+                  {t('landing.pricingNote')}
+                </p>
               </div>
             </div>
           </div>
