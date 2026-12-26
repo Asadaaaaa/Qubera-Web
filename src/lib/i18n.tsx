@@ -156,7 +156,7 @@ const en = {
   'landing.wordmarkEyebrow': 'The Smart Attendance ERP',
 
   'landing.pricingEyebrow': 'Transparent Pricing',
-  'landing.pricingTitle': 'Simple Pricing, Built to Scale',
+  'landing.pricingTitle': 'Cheap and Simple Pricing, Built to Scale',
   'landing.pricingDesc': 'Pay only for active seats with every Smart Attendance feature included.',
   'landing.pricingPerSeat': '/ employee / month',
   'landing.pricingEstimatorLabel': 'Estimate monthly bill',
@@ -545,7 +545,7 @@ const id: Record<TranslationKey, string> = {
   'landing.wordmarkEyebrow': 'Platform ERP Smart Attendance',
 
   'landing.pricingEyebrow': 'Harga Transparan',
-  'landing.pricingTitle': 'Harga Sederhana, Siap Tumbuh',
+  'landing.pricingTitle': 'Harga Murah & Sederhana, Siap Tumbuh',
   'landing.pricingDesc': 'Bayar hanya sesuai jumlah pegawai aktif dengan seluruh fitur Smart Attendance.',
   'landing.pricingPerSeat': '/ pegawai / bulan',
   'landing.pricingEstimatorLabel': 'Simulasi tagihan bulanan',
