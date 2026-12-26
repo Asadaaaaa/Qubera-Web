@@ -106,8 +106,8 @@ export function DashboardMockup({ compact = false, className = '' }: DashboardMo
                     <div className="px-2 py-1 text-muted-foreground">
                       {isId ? 'Pegawai' : 'Employees'}
                     </div>
-                    <div className="px-2 py-1 text-muted-foreground">
-                      {isId ? 'Role & RBAC' : 'Roles & RBAC'}
+                    <div className="truncate px-2 py-1 text-muted-foreground">
+                      Role-Based Access Control
                     </div>
                   </>
                 )}
