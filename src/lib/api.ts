@@ -28,6 +28,36 @@ export interface SessionData {
   companies: CompanyMembership[];
 }
 
+export interface TenantOverviewData {
+  company: {
+    id: string;
+    name: string;
+    slug: string;
+    subscriptionStatus: string;
+  };
+  branches: Array<{
+    id: string;
+    name: string;
+    code: string;
+    timezone: string;
+    isHeadquarters: boolean;
+  }>;
+  employees: Array<{
+    id: string;
+    name: string;
+    username: string;
+    email: string;
+    employeeCode: string;
+    roles: string[];
+  }>;
+  roles: Array<{
+    id: string;
+    slug: string;
+    name: string;
+    permissions: string[];
+  }>;
+}
+
 export function loadSession(): SessionData | null {
   const raw = localStorage.getItem(SESSION_STORAGE_KEY);
   if (!raw) return null;
@@ -42,10 +72,6 @@ export function saveSession(session: SessionData): void {
   localStorage.setItem(SESSION_STORAGE_KEY, JSON.stringify(session));
 }
 
-/**
- * Purges auth session AND all offline read-only cached tenant views upon logout,
- * enforcing Qubera's security policy ("cache dihapus saat logout").
- */
 export async function clearSessionAndOfflineCache(): Promise<void> {
   localStorage.removeItem(SESSION_STORAGE_KEY);
   for (const key of Object.keys(localStorage)) {
@@ -84,6 +110,80 @@ export async function apiLogin(identity: string, password: string): Promise<Sess
   };
   saveSession(session);
   return session;
+}
+
+export async function apiRegisterCompany(payload: {
+  name: string;
+  username: string;
+  email: string;
+  password: string;
+  companyName: string;
+}): Promise<SessionData> {
+  const regRes = await fetch(`${API_BASE_URL}/auth/register`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload)
+  });
+
+  const regJson = await regRes.json();
+  if (!regRes.ok) {
+    throw new Error(regJson?.message ?? 'Pendaftaran gagal');
+  }
+
+  return apiLogin(payload.username, payload.password);
+}
+
+export async function apiFetchTenantOverview(
+  token: string,
+  companyId: string
+): Promise<TenantOverviewData> {
+  const headers = {
+    Authorization: `Bearer ${token}`,
+    'X-Company-Id': companyId
+  };
+
+  const [compRes, empRes, roleRes] = await Promise.all([
+    fetch(`${API_BASE_URL}/company`, { headers }),
+    fetch(`${API_BASE_URL}/employees`, { headers }),
+    fetch(`${API_BASE_URL}/roles`, { headers })
+  ]);
+
+  const [compJson, empJson, roleJson] = await Promise.all([
+    compRes.json(),
+    empRes.json(),
+    roleRes.json()
+  ]);
+
+  if (!compRes.ok) {
+    throw new Error(compJson?.message ?? 'Gagal memuat data perusahaan');
+  }
+
+  return {
+    company: compJson.data.company,
+    branches: compJson.data.branches ?? [],
+    employees: empRes.ok ? (empJson.data ?? []) : [],
+    roles: roleRes.ok ? (roleJson.data?.roles ?? []) : []
+  };
+}
+
+export async function apiCreateBranch(
+  token: string,
+  companyId: string,
+  payload: { name: string; code: string }
+): Promise<void> {
+  const res = await fetch(`${API_BASE_URL}/company/branches`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${token}`,
+      'X-Company-Id': companyId
+    },
+    body: JSON.stringify(payload)
+  });
+  const json = await res.json();
+  if (!res.ok) {
+    throw new Error(json?.message ?? 'Gagal menambah cabang');
+  }
 }
 
 export async function apiLogout(refreshToken?: string): Promise<void> {
