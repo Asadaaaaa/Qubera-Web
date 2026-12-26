@@ -93,6 +93,7 @@ const en = {
   'auth.hl4Desc': 'Rp15,000 per employee/month (min. 5 seats), ready for Midtrans Snap invoicing.',
   'auth.techFooter': 'Bun · Hono · Drizzle ORM · PostgreSQL · shadcn/ui (sidebar-07)',
   'auth.backHome': 'Back to home',
+  'auth.demoPrefilled': 'Demo account pre-filled — click Sign In to explore Qubera Demo.',
 
   // Landing page (Smart Attendance focus + ERP Roadmap)
   'landing.navFeatures': 'Features',
@@ -482,6 +483,7 @@ const id: Record<TranslationKey, string> = {
   'auth.hl4Desc': 'Rp15.000 per pegawai/bulan (minimal 5 seat), siap integrasi invoice & Midtrans Snap.',
   'auth.techFooter': 'Bun · Hono · Drizzle ORM · PostgreSQL · shadcn/ui (sidebar-07)',
   'auth.backHome': 'Kembali ke beranda',
+  'auth.demoPrefilled': 'Akun demo sudah diisi otomatis — klik Masuk untuk mencoba Qubera Demo.',
 
   // Landing page (Smart Attendance focus + ERP Roadmap)
   'landing.navFeatures': 'Fitur',

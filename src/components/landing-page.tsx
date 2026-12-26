@@ -36,7 +36,7 @@ gsap.registerPlugin(ScrollTrigger);
 
 interface LandingPageProps {
   isAuthenticated: boolean;
-  onNavigate: (to: AppRoute) => void;
+  onNavigate: (to: AppRoute, replace?: boolean, nextSearch?: string) => void;
 }
 
 const MARQUEE_ITEMS = [
@@ -515,9 +515,13 @@ export function LandingPage({ isAuthenticated, onNavigate }: LandingPageProps) {
                   type="button"
                   size="lg"
                   className="rounded-full px-6 gap-2"
-                  onClick={() => onNavigate(isAuthenticated ? '/dashboard' : '/login')}
+                  onClick={() =>
+                    isAuthenticated
+                      ? onNavigate('/dashboard')
+                      : onNavigate('/login', false, '?demo=1')
+                  }
                 >
-                  <span>{isAuthenticated ? t('landing.ctaDashboard') : t('landing.ctaPrimary')}</span>
+                  <span>{isAuthenticated ? t('landing.ctaDashboard') : t('landing.pricingTryDemo')}</span>
                   <ArrowRight className="size-4" />
                 </Button>
                 <Button
@@ -916,7 +920,11 @@ export function LandingPage({ isAuthenticated, onNavigate }: LandingPageProps) {
                     type="button"
                     size="lg"
                     className="rounded-full px-7 gap-2"
-                    onClick={() => onNavigate(isAuthenticated ? '/dashboard' : '/login')}
+                    onClick={() =>
+                      isAuthenticated
+                        ? onNavigate('/dashboard')
+                        : onNavigate('/login', false, '?demo=1')
+                    }
                   >
                     <span>{t('landing.pricingTryDemo')}</span>
                     <ArrowRight className="size-4" />

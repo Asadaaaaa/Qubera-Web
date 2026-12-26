@@ -13,25 +13,32 @@ export function useAppRouter() {
   const [route, setRoute] = useState<AppRoute>(() =>
     typeof window !== 'undefined' ? normalizePath(window.location.pathname) : '/'
   );
+  const [search, setSearch] = useState<string>(() =>
+    typeof window !== 'undefined' ? window.location.search : ''
+  );
 
   useEffect(() => {
     const handlePop = () => {
       setRoute(normalizePath(window.location.pathname));
+      setSearch(window.location.search);
     };
     window.addEventListener('popstate', handlePop);
     return () => window.removeEventListener('popstate', handlePop);
   }, []);
 
-  const navigate = useCallback((to: AppRoute, replace = false) => {
-    if (window.location.pathname !== to) {
+  const navigate = useCallback((to: AppRoute, replace = false, nextSearch = '') => {
+    const fullUrl = `${to}${nextSearch}`;
+    const currentUrl = `${window.location.pathname}${window.location.search}`;
+    if (currentUrl !== fullUrl) {
       if (replace) {
-        window.history.replaceState(null, '', to);
+        window.history.replaceState(null, '', fullUrl);
       } else {
-        window.history.pushState(null, '', to);
+        window.history.pushState(null, '', fullUrl);
       }
     }
     setRoute(to);
+    setSearch(nextSearch);
   }, []);
 
-  return { route, navigate };
+  return { route, search, navigate };
 }

@@ -29,7 +29,8 @@ import { useAppRouter } from '@/lib/router';
 
 export default function App() {
   const { t } = useI18n();
-  const { route, navigate } = useAppRouter();
+  const { route, search, navigate } = useAppRouter();
+  const isDemoMode = new URLSearchParams(search).get('demo') === '1';
   const [session, setSession] = useState<SessionData | null>(() => loadSession());
   const [activeSection, setActiveSection] = useState<NavSection>('overview');
   const [overview, setOverview] = useState<TenantOverviewData | null>(null);
@@ -132,6 +133,7 @@ export default function App() {
   if (route === '/login' || !session) {
     return (
       <LoginPage
+        demoMode={isDemoMode}
         onAuthenticated={handleAuthenticated}
         onBackHome={() => navigate('/')}
       />

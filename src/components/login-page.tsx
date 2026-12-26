@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
 import {
   ArrowLeft,
   Building2,
@@ -27,17 +27,28 @@ import { apiLogin, type SessionData } from '@/lib/api';
 import { useI18n } from '@/lib/i18n';
 
 interface LoginPageProps {
+  demoMode?: boolean;
   onAuthenticated: (session: SessionData) => void;
   onBackHome: () => void;
 }
 
-export function LoginPage({ onAuthenticated, onBackHome }: LoginPageProps) {
+const DEMO_EMAIL = import.meta.env.VITE_DEMO_EMAIL || 'john.doe@qubera.demo';
+const DEMO_PASSWORD = import.meta.env.VITE_DEMO_PASSWORD || '';
+
+export function LoginPage({ demoMode = false, onAuthenticated, onBackHome }: LoginPageProps) {
   const { theme, toggleTheme } = useTheme();
   const { t } = useI18n();
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [identity, setIdentity] = useState('');
-  const [password, setPassword] = useState('');
+  const [identity, setIdentity] = useState(() => (demoMode ? DEMO_EMAIL : ''));
+  const [password, setPassword] = useState(() => (demoMode ? DEMO_PASSWORD : ''));
+
+  useEffect(() => {
+    if (demoMode) {
+      setIdentity(DEMO_EMAIL);
+      setPassword(DEMO_PASSWORD);
+    }
+  }, [demoMode]);
 
   const highlights = [
     { icon: Building2, title: t('auth.hl1Title'), description: t('auth.hl1Desc') },
@@ -105,6 +116,11 @@ export function LoginPage({ onAuthenticated, onBackHome }: LoginPageProps) {
                 <CardDescription>{t('auth.loginDesc')}</CardDescription>
               </CardHeader>
               <CardContent>
+                {demoMode && (
+                  <div className="mb-4 rounded-md border border-border bg-muted/60 px-3 py-2 text-xs text-muted-foreground">
+                    {t('auth.demoPrefilled')}
+                  </div>
+                )}
                 <form onSubmit={handleLogin} className="grid gap-4">
                   <div className="grid gap-2">
                     <Label htmlFor="login-identity">{t('auth.identityLabel')}</Label>
