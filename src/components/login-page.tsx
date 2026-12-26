@@ -8,6 +8,7 @@ import {
   Sun,
   Wallet
 } from 'lucide-react';
+import { LanguageSwitcher } from '@/components/language-switcher';
 import { useTheme } from '@/components/ThemeProvider';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -22,45 +23,22 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { apiLogin, apiRegisterCompany, type SessionData } from '@/lib/api';
+import { useI18n } from '@/lib/i18n';
 
 interface LoginPageProps {
   onAuthenticated: (session: SessionData) => void;
 }
 
-const highlights = [
-  {
-    icon: Building2,
-    title: 'Multi-Cabang & Multi-Tenant',
-    description: 'Satu akun dapat mengelola beberapa perusahaan dengan konteks X-Company-Id terisolasi.'
-  },
-  {
-    icon: Clock,
-    title: 'Kehadiran Fleksibel (P1)',
-    description: 'Radius GPS multi-titik, foto selfie, opsional QR dinamis, IP WiFi, dan approval luar kantor.'
-  },
-  {
-    icon: Shield,
-    title: 'RBAC Granular & Audit Log',
-    description: 'Role per perusahaan dengan override izin per pengguna dan admin platform terpisah.'
-  },
-  {
-    icon: Wallet,
-    title: 'Harga Transparan',
-    description: 'Rp15.000 per pegawai/bulan (minimal 5 seat), siap integrasi invoice & Midtrans Snap.'
-  }
-];
-
 export function LoginPage({ onAuthenticated }: LoginPageProps) {
   const { theme, toggleTheme } = useTheme();
+  const { t } = useI18n();
   const [tab, setTab] = useState<'login' | 'register'>('login');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  // Login form state
   const [identity, setIdentity] = useState('');
   const [password, setPassword] = useState('');
 
-  // Register form state
   const [name, setName] = useState('');
   const [username, setUsername] = useState('');
   const [email, setEmail] = useState('');
@@ -68,10 +46,17 @@ export function LoginPage({ onAuthenticated }: LoginPageProps) {
   const [regPassword, setRegPassword] = useState('');
   const [companyName, setCompanyName] = useState('');
 
+  const highlights = [
+    { icon: Building2, title: t('auth.hl1Title'), description: t('auth.hl1Desc') },
+    { icon: Clock, title: t('auth.hl2Title'), description: t('auth.hl2Desc') },
+    { icon: Shield, title: t('auth.hl3Title'), description: t('auth.hl3Desc') },
+    { icon: Wallet, title: t('auth.hl4Title'), description: t('auth.hl4Desc') }
+  ];
+
   async function handleLogin(e: FormEvent) {
     e.preventDefault();
     if (!navigator.onLine) {
-      setError('Login memerlukan koneksi internet aktif.');
+      setError(t('auth.loginOfflineError'));
       return;
     }
     setError(null);
@@ -80,7 +65,7 @@ export function LoginPage({ onAuthenticated }: LoginPageProps) {
       const session = await apiLogin(identity, password);
       onAuthenticated(session);
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Gagal masuk ke Qubera.');
+      setError(err instanceof Error ? err.message : t('auth.loginError'));
     } finally {
       setLoading(false);
     }
@@ -89,7 +74,7 @@ export function LoginPage({ onAuthenticated }: LoginPageProps) {
   async function handleRegister(e: FormEvent) {
     e.preventDefault();
     if (!navigator.onLine) {
-      setError('Pendaftaran perusahaan memerlukan koneksi internet aktif.');
+      setError(t('auth.registerOfflineError'));
       return;
     }
     setError(null);
@@ -105,7 +90,7 @@ export function LoginPage({ onAuthenticated }: LoginPageProps) {
       });
       onAuthenticated(session);
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Gagal mendaftarkan perusahaan.');
+      setError(err instanceof Error ? err.message : t('auth.registerError'));
     } finally {
       setLoading(false);
     }
@@ -113,28 +98,31 @@ export function LoginPage({ onAuthenticated }: LoginPageProps) {
 
   return (
     <div className="grid min-h-svh lg:grid-cols-2 bg-background text-foreground">
-      {/* Left column — official shadcn login-02 form panel */}
       <div className="flex flex-col gap-4 p-6 md:p-10">
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-2.5 font-semibold tracking-tight">
             <div className="bg-primary text-primary-foreground flex size-7 items-center justify-center rounded-md text-sm font-bold">
               Q
             </div>
-            <span>Qubera</span>
+            <span>{t('common.appName')}</span>
             <Badge variant="secondary" className="text-[11px] font-medium">
-              Web ERP
+              {t('common.webErp')}
             </Badge>
           </div>
 
-          <Button
-            type="button"
-            variant="outline"
-            size="icon"
-            onClick={toggleTheme}
-            aria-label="Toggle theme"
-          >
-            {theme === 'dark' ? <Sun className="size-4" /> : <Moon className="size-4" />}
-          </Button>
+          <div className="flex items-center gap-2">
+            <LanguageSwitcher />
+            <Button
+              type="button"
+              variant="outline"
+              size="icon"
+              className="size-8"
+              onClick={toggleTheme}
+              aria-label={t('common.toggleTheme')}
+            >
+              {theme === 'dark' ? <Sun className="size-4" /> : <Moon className="size-4" />}
+            </Button>
+          </div>
         </div>
 
         <div className="flex flex-1 items-center justify-center py-6">
@@ -148,27 +136,27 @@ export function LoginPage({ onAuthenticated }: LoginPageProps) {
               className="w-full"
             >
               <TabsList className="grid w-full grid-cols-2 mb-4">
-                <TabsTrigger value="login">Masuk</TabsTrigger>
-                <TabsTrigger value="register">Daftar Perusahaan</TabsTrigger>
+                <TabsTrigger value="login">{t('auth.tabLogin')}</TabsTrigger>
+                <TabsTrigger value="register">{t('auth.tabRegister')}</TabsTrigger>
               </TabsList>
 
               <TabsContent value="login">
                 <Card>
                   <CardHeader className="space-y-1">
-                    <CardTitle className="text-xl tracking-tight">Masuk ke Qubera</CardTitle>
-                    <CardDescription>
-                      Gunakan username atau email Anda pada satu kolom identitas.
-                    </CardDescription>
+                    <CardTitle className="text-xl tracking-tight">
+                      {t('auth.loginTitle')}
+                    </CardTitle>
+                    <CardDescription>{t('auth.loginDesc')}</CardDescription>
                   </CardHeader>
                   <CardContent>
                     <form onSubmit={handleLogin} className="grid gap-4">
                       <div className="grid gap-2">
-                        <Label htmlFor="login-identity">Username atau Email</Label>
+                        <Label htmlFor="login-identity">{t('auth.identityLabel')}</Label>
                         <Input
                           id="login-identity"
                           type="text"
                           autoComplete="username"
-                          placeholder="nama@perusahaan.id atau username"
+                          placeholder={t('auth.identityPlaceholder')}
                           value={identity}
                           onChange={(e) => setIdentity(e.target.value)}
                           required
@@ -176,12 +164,12 @@ export function LoginPage({ onAuthenticated }: LoginPageProps) {
                       </div>
 
                       <div className="grid gap-2">
-                        <Label htmlFor="login-password">Password</Label>
+                        <Label htmlFor="login-password">{t('auth.passwordLabel')}</Label>
                         <Input
                           id="login-password"
                           type="password"
                           autoComplete="current-password"
-                          placeholder="Masukkan password"
+                          placeholder={t('auth.passwordPlaceholder')}
                           value={password}
                           onChange={(e) => setPassword(e.target.value)}
                           required
@@ -195,7 +183,7 @@ export function LoginPage({ onAuthenticated }: LoginPageProps) {
                       )}
 
                       <Button type="submit" className="w-full" disabled={loading}>
-                        {loading ? 'Memverifikasi...' : 'Masuk'}
+                        {loading ? t('auth.verifying') : t('auth.signInButton')}
                       </Button>
                     </form>
                   </CardContent>
@@ -205,18 +193,18 @@ export function LoginPage({ onAuthenticated }: LoginPageProps) {
               <TabsContent value="register">
                 <Card>
                   <CardHeader className="space-y-1">
-                    <CardTitle className="text-xl tracking-tight">Buat Workspace Baru</CardTitle>
-                    <CardDescription>
-                      Otomatis membuat cabang HQ dan 4 role standar (Owner, Admin, Manager, Employee).
-                    </CardDescription>
+                    <CardTitle className="text-xl tracking-tight">
+                      {t('auth.registerTitle')}
+                    </CardTitle>
+                    <CardDescription>{t('auth.registerDesc')}</CardDescription>
                   </CardHeader>
                   <CardContent>
                     <form onSubmit={handleRegister} className="grid gap-3">
                       <div className="grid gap-1.5">
-                        <Label htmlFor="reg-company">Nama Perusahaan</Label>
+                        <Label htmlFor="reg-company">{t('auth.companyNameLabel')}</Label>
                         <Input
                           id="reg-company"
-                          placeholder="PT Maju Nusantara"
+                          placeholder={t('auth.companyNamePlaceholder')}
                           value={companyName}
                           onChange={(e) => setCompanyName(e.target.value)}
                           required
@@ -224,10 +212,10 @@ export function LoginPage({ onAuthenticated }: LoginPageProps) {
                       </div>
 
                       <div className="grid gap-1.5">
-                        <Label htmlFor="reg-name">Nama Lengkap Owner</Label>
+                        <Label htmlFor="reg-name">{t('auth.ownerNameLabel')}</Label>
                         <Input
                           id="reg-name"
-                          placeholder="Nama lengkap"
+                          placeholder={t('auth.ownerNamePlaceholder')}
                           value={name}
                           onChange={(e) => setName(e.target.value)}
                           required
@@ -236,20 +224,20 @@ export function LoginPage({ onAuthenticated }: LoginPageProps) {
 
                       <div className="grid grid-cols-2 gap-3">
                         <div className="grid gap-1.5">
-                          <Label htmlFor="reg-username">Username</Label>
+                          <Label htmlFor="reg-username">{t('auth.usernameLabel')}</Label>
                           <Input
                             id="reg-username"
-                            placeholder="budi_hr"
+                            placeholder={t('auth.usernamePlaceholder')}
                             value={username}
                             onChange={(e) => setUsername(e.target.value)}
                             required
                           />
                         </div>
                         <div className="grid gap-1.5">
-                          <Label htmlFor="reg-phone">Telepon (opsional)</Label>
+                          <Label htmlFor="reg-phone">{t('auth.phoneLabel')}</Label>
                           <Input
                             id="reg-phone"
-                            placeholder="0812..."
+                            placeholder={t('auth.phonePlaceholder')}
                             value={phone}
                             onChange={(e) => setPhone(e.target.value)}
                           />
@@ -257,11 +245,11 @@ export function LoginPage({ onAuthenticated }: LoginPageProps) {
                       </div>
 
                       <div className="grid gap-1.5">
-                        <Label htmlFor="reg-email">Email Kerja</Label>
+                        <Label htmlFor="reg-email">{t('auth.workEmailLabel')}</Label>
                         <Input
                           id="reg-email"
                           type="email"
-                          placeholder="owner@perusahaan.id"
+                          placeholder={t('auth.workEmailPlaceholder')}
                           value={email}
                           onChange={(e) => setEmail(e.target.value)}
                           required
@@ -269,12 +257,12 @@ export function LoginPage({ onAuthenticated }: LoginPageProps) {
                       </div>
 
                       <div className="grid gap-1.5">
-                        <Label htmlFor="reg-password">Password (min. 8 karakter)</Label>
+                        <Label htmlFor="reg-password">{t('auth.passwordMinLabel')}</Label>
                         <Input
                           id="reg-password"
                           type="password"
                           minLength={8}
-                          placeholder="Minimal 8 karakter"
+                          placeholder={t('auth.passwordMinPlaceholder')}
                           value={regPassword}
                           onChange={(e) => setRegPassword(e.target.value)}
                           required
@@ -288,7 +276,7 @@ export function LoginPage({ onAuthenticated }: LoginPageProps) {
                       )}
 
                       <Button type="submit" className="w-full" disabled={loading}>
-                        {loading ? 'Mendaftarkan...' : 'Daftar & Masuk'}
+                        {loading ? t('auth.registering') : t('auth.registerButton')}
                       </Button>
                     </form>
                   </CardContent>
@@ -297,13 +285,12 @@ export function LoginPage({ onAuthenticated }: LoginPageProps) {
             </Tabs>
 
             <p className="mt-6 text-center text-xs text-muted-foreground">
-              Mode offline hanya untuk melihat data yang pernah dimuat. Cache dibersihkan saat logout.
+              {t('auth.offlineNotice')}
             </p>
           </div>
         </div>
       </div>
 
-      {/* Right column — login-02 monochrome architectural showcase panel */}
       <div className="relative hidden lg:flex flex-col justify-between border-l border-border bg-muted/40 p-10">
         <div
           className="pointer-events-none absolute inset-0 opacity-[0.04]"
@@ -316,19 +303,16 @@ export function LoginPage({ onAuthenticated }: LoginPageProps) {
 
         <div className="relative z-10 flex items-center gap-2">
           <Badge variant="outline" className="bg-background/70 backdrop-blur-xs">
-            HR · Kehadiran · Penggajian
+            {t('auth.heroBadge')}
           </Badge>
         </div>
 
         <div className="relative z-10 max-w-md space-y-6">
           <div className="space-y-3">
             <h2 className="text-3xl font-semibold tracking-tight leading-tight">
-              Operasional SDM multi-cabang dalam satu workspace.
+              {t('auth.heroTitle')}
             </h2>
-            <p className="text-sm text-muted-foreground leading-relaxed">
-              Dirancang untuk perusahaan Indonesia dari satu hingga banyak cabang dengan
-              isolasi data antar tenant, kontrol akses granular, dan siap skala ke penggajian.
-            </p>
+            <p className="text-sm text-muted-foreground leading-relaxed">{t('auth.heroDesc')}</p>
           </div>
 
           <div className="grid gap-4">
@@ -356,10 +340,9 @@ export function LoginPage({ onAuthenticated }: LoginPageProps) {
 
         <div className="relative z-10 flex items-center gap-2 text-xs text-muted-foreground">
           <CheckCircle2 className="size-3.5 text-foreground" />
-          <span>Bun · Hono · Drizzle ORM · PostgreSQL · shadcn/ui (Vercel Theme)</span>
+          <span>{t('auth.techFooter')}</span>
         </div>
       </div>
     </div>
   );
 }
-

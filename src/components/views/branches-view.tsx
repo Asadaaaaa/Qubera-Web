@@ -24,6 +24,7 @@ import {
   TableRow
 } from '@/components/ui/table';
 import { apiCreateBranch, type TenantOverviewData } from '@/lib/api';
+import { useI18n } from '@/lib/i18n';
 
 interface BranchesViewProps {
   token: string;
@@ -40,6 +41,7 @@ export function BranchesView({
   isOnline,
   onRefresh
 }: BranchesViewProps) {
+  const { t } = useI18n();
   const [open, setOpen] = useState(false);
   const [name, setName] = useState('');
   const [code, setCode] = useState('');
@@ -55,14 +57,14 @@ export function BranchesView({
         code: code.trim().toUpperCase(),
         address: address.trim() || undefined
       });
-      toast.success(`Cabang "${name.trim()}" berhasil ditambahkan`);
+      toast.success(t('branches.createdToast', { name: name.trim() }));
       setName('');
       setCode('');
       setAddress('');
       setOpen(false);
       await onRefresh();
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : 'Gagal menambah cabang');
+      toast.error(err instanceof Error ? err.message : t('branches.createError'));
     } finally {
       setSubmitting(false);
     }
@@ -75,63 +77,61 @@ export function BranchesView({
           <div className="space-y-1">
             <CardTitle className="text-base flex items-center gap-2">
               <GitBranch className="size-4" />
-              Daftar Cabang ({overview.branches.length})
+              {t('branches.cardTitle', { count: overview.branches.length })}
             </CardTitle>
-            <CardDescription>
-              Setiap cabang nantinya dapat memiliki beberapa titik lokasi absen (radius GPS, QR dinamis, dan IP WiFi) di P1.
-            </CardDescription>
+            <CardDescription>{t('branches.cardDesc')}</CardDescription>
           </div>
 
           <Dialog open={open} onOpenChange={setOpen}>
             <DialogTrigger asChild>
               <Button size="sm" disabled={!isOnline}>
                 <Plus className="size-4 mr-1.5" />
-                Tambah Cabang
+                {t('branches.addButton')}
               </Button>
             </DialogTrigger>
             <DialogContent>
               <DialogHeader>
-                <DialogTitle>Tambah Cabang Baru</DialogTitle>
+                <DialogTitle>{t('branches.dialogTitle')}</DialogTitle>
                 <DialogDescription>
-                  Cabang akan ditambahkan khusus ke perusahaan {overview.company.name}.
+                  {t('branches.dialogDesc', { company: overview.company.name })}
                 </DialogDescription>
               </DialogHeader>
               <form onSubmit={handleCreate} className="grid gap-4 py-2">
                 <div className="grid gap-2">
-                  <Label htmlFor="branch-name">Nama Cabang</Label>
+                  <Label htmlFor="branch-name">{t('branches.nameLabel')}</Label>
                   <Input
                     id="branch-name"
-                    placeholder="Cabang Bandung"
+                    placeholder={t('branches.namePlaceholder')}
                     value={name}
                     onChange={(e) => setName(e.target.value)}
                     required
                   />
                 </div>
                 <div className="grid gap-2">
-                  <Label htmlFor="branch-code">Kode Cabang (Unik)</Label>
+                  <Label htmlFor="branch-code">{t('branches.codeLabel')}</Label>
                   <Input
                     id="branch-code"
-                    placeholder="BDG"
+                    placeholder={t('branches.codePlaceholder')}
                     value={code}
                     onChange={(e) => setCode(e.target.value.toUpperCase())}
                     required
                   />
                 </div>
                 <div className="grid gap-2">
-                  <Label htmlFor="branch-address">Alamat (opsional)</Label>
+                  <Label htmlFor="branch-address">{t('branches.addressLabel')}</Label>
                   <Input
                     id="branch-address"
-                    placeholder="Jl. Dago No. 10, Bandung"
+                    placeholder={t('branches.addressPlaceholder')}
                     value={address}
                     onChange={(e) => setAddress(e.target.value)}
                   />
                 </div>
                 <DialogFooter>
                   <Button type="button" variant="outline" onClick={() => setOpen(false)}>
-                    Batal
+                    {t('common.cancel')}
                   </Button>
                   <Button type="submit" disabled={submitting}>
-                    {submitting ? 'Menyimpan...' : 'Simpan Cabang'}
+                    {submitting ? t('common.saving') : t('branches.submitButton')}
                   </Button>
                 </DialogFooter>
               </form>
@@ -144,11 +144,11 @@ export function BranchesView({
             <Table>
               <TableHeader>
                 <TableRow>
-                  <TableHead>Kode</TableHead>
-                  <TableHead>Nama</TableHead>
-                  <TableHead>Alamat</TableHead>
-                  <TableHead>Zona Waktu</TableHead>
-                  <TableHead>Status</TableHead>
+                  <TableHead>{t('common.code')}</TableHead>
+                  <TableHead>{t('common.name')}</TableHead>
+                  <TableHead>{t('common.address')}</TableHead>
+                  <TableHead>{t('common.timezone')}</TableHead>
+                  <TableHead>{t('common.status')}</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -160,7 +160,7 @@ export function BranchesView({
                         <span>{b.name}</span>
                         {b.isHeadquarters && (
                           <Badge variant="default" className="text-[10px]">
-                            HQ
+                            {t('common.hq')}
                           </Badge>
                         )}
                       </div>
@@ -171,7 +171,7 @@ export function BranchesView({
                     <TableCell className="text-xs font-mono">{b.timezone}</TableCell>
                     <TableCell>
                       <Badge variant="outline" className="text-[11px]">
-                        {b.isActive ? 'Aktif' : 'Nonaktif'}
+                        {b.isActive ? t('common.active') : t('common.inactive')}
                       </Badge>
                     </TableCell>
                   </TableRow>
@@ -184,4 +184,3 @@ export function BranchesView({
     </div>
   );
 }
-

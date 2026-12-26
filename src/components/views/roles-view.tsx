@@ -17,6 +17,7 @@ import {
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { apiCreateRole, type TenantOverviewData } from '@/lib/api';
+import { useI18n } from '@/lib/i18n';
 
 interface RolesViewProps {
   token: string;
@@ -27,6 +28,7 @@ interface RolesViewProps {
 }
 
 export function RolesView({ token, companyId, overview, isOnline, onRefresh }: RolesViewProps) {
+  const { t } = useI18n();
   const [open, setOpen] = useState(false);
   const [name, setName] = useState('');
   const [slug, setSlug] = useState('');
@@ -43,7 +45,7 @@ export function RolesView({ token, companyId, overview, isOnline, onRefresh }: R
   async function handleCreateRole(e: FormEvent) {
     e.preventDefault();
     if (selectedPermissions.length === 0) {
-      toast.error('Pilih minimal 1 permission.');
+      toast.error(t('roles.minOnePermission'));
       return;
     }
     setSubmitting(true);
@@ -54,7 +56,7 @@ export function RolesView({ token, companyId, overview, isOnline, onRefresh }: R
         description: description.trim() || undefined,
         permissionKeys: selectedPermissions
       });
-      toast.success(`Role "${name.trim()}" berhasil dibuat`);
+      toast.success(t('roles.createdToast', { name: name.trim() }));
       setName('');
       setSlug('');
       setDescription('');
@@ -62,7 +64,7 @@ export function RolesView({ token, companyId, overview, isOnline, onRefresh }: R
       setOpen(false);
       await onRefresh();
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : 'Gagal membuat role');
+      toast.error(err instanceof Error ? err.message : t('roles.createError'));
     } finally {
       setSubmitting(false);
     }
@@ -74,44 +76,42 @@ export function RolesView({ token, companyId, overview, isOnline, onRefresh }: R
         <div className="space-y-0.5">
           <h2 className="text-base font-semibold flex items-center gap-2">
             <KeyRound className="size-4" />
-            Matriks Role & Hak Akses ({overview.roles.length})
+            {t('roles.heading', { count: overview.roles.length })}
           </h2>
-          <p className="text-xs text-muted-foreground">
-            Setiap perusahaan memiliki daftar role terpisah. Admin platform tetap dipisahkan di tabel platform_admins.
-          </p>
+          <p className="text-xs text-muted-foreground">{t('roles.subheading')}</p>
         </div>
 
         <Dialog open={open} onOpenChange={setOpen}>
           <DialogTrigger asChild>
             <Button size="sm" disabled={!isOnline}>
               <Plus className="size-4 mr-1.5" />
-              Role Kustom
+              {t('roles.addButton')}
             </Button>
           </DialogTrigger>
           <DialogContent className="max-w-lg max-h-[85vh] overflow-y-auto">
             <DialogHeader>
-              <DialogTitle>Buat Role Kustom</DialogTitle>
+              <DialogTitle>{t('roles.dialogTitle')}</DialogTitle>
               <DialogDescription>
-                Tambahkan role baru beserta kombinasi izin spesifik untuk {overview.company.name}.
+                {t('roles.dialogDesc', { company: overview.company.name })}
               </DialogDescription>
             </DialogHeader>
             <form onSubmit={handleCreateRole} className="grid gap-4 py-2">
               <div className="grid grid-cols-2 gap-3">
                 <div className="grid gap-1.5">
-                  <Label htmlFor="role-name">Nama Role</Label>
+                  <Label htmlFor="role-name">{t('roles.nameLabel')}</Label>
                   <Input
                     id="role-name"
-                    placeholder="Supervisor Lapangan"
+                    placeholder={t('roles.namePlaceholder')}
                     value={name}
                     onChange={(e) => setName(e.target.value)}
                     required
                   />
                 </div>
                 <div className="grid gap-1.5">
-                  <Label htmlFor="role-slug">Slug</Label>
+                  <Label htmlFor="role-slug">{t('roles.slugLabel')}</Label>
                   <Input
                     id="role-slug"
-                    placeholder="field_supervisor"
+                    placeholder={t('roles.slugPlaceholder')}
                     value={slug}
                     onChange={(e) => setSlug(e.target.value.toLowerCase())}
                     required
@@ -119,16 +119,18 @@ export function RolesView({ token, companyId, overview, isOnline, onRefresh }: R
                 </div>
               </div>
               <div className="grid gap-1.5">
-                <Label htmlFor="role-desc">Deskripsi (opsional)</Label>
+                <Label htmlFor="role-desc">{t('roles.descLabel')}</Label>
                 <Input
                   id="role-desc"
-                  placeholder="Dapat menyetujui absen cabang"
+                  placeholder={t('roles.descPlaceholder')}
                   value={description}
                   onChange={(e) => setDescription(e.target.value)}
                 />
               </div>
               <div className="grid gap-2">
-                <Label>Daftar Izin ({selectedPermissions.length} dipilih)</Label>
+                <Label>
+                  {t('roles.permissionsLabel', { count: selectedPermissions.length })}
+                </Label>
                 <div className="grid gap-2 rounded-md border border-border p-3 max-h-56 overflow-y-auto">
                   {overview.permissionCatalog.map((perm) => (
                     <label
@@ -149,10 +151,10 @@ export function RolesView({ token, companyId, overview, isOnline, onRefresh }: R
               </div>
               <DialogFooter>
                 <Button type="button" variant="outline" onClick={() => setOpen(false)}>
-                  Batal
+                  {t('common.cancel')}
                 </Button>
                 <Button type="submit" disabled={submitting}>
-                  {submitting ? 'Menyimpan...' : 'Simpan Role'}
+                  {submitting ? t('common.saving') : t('roles.submitButton')}
                 </Button>
               </DialogFooter>
             </form>
@@ -170,7 +172,7 @@ export function RolesView({ token, companyId, overview, isOnline, onRefresh }: R
                   <CardDescription className="font-mono text-xs">{role.slug}</CardDescription>
                 </div>
                 <Badge variant={role.isSystem ? 'secondary' : 'default'} className="text-[10px]">
-                  {role.isSystem ? 'Sistem' : 'Kustom'}
+                  {role.isSystem ? t('common.system') : t('common.custom')}
                 </Badge>
               </div>
               {role.description && (
@@ -192,4 +194,3 @@ export function RolesView({ token, companyId, overview, isOnline, onRefresh }: R
     </div>
   );
 }
-

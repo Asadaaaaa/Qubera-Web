@@ -23,7 +23,10 @@ import {
   type TenantOverviewData
 } from '@/lib/api';
 
+import { useI18n } from '@/lib/i18n';
+
 export default function App() {
+  const { t } = useI18n();
   const [session, setSession] = useState<SessionData | null>(() => loadSession());
   const [activeSection, setActiveSection] = useState<NavSection>('overview');
   const [overview, setOverview] = useState<TenantOverviewData | null>(null);
@@ -53,7 +56,7 @@ export default function App() {
       const cached = loadCachedTenantOverview(session.activeCompanyId);
       if (cached) {
         setOverview(cached);
-        toast.info('Menampilkan data cache offline (hanya baca).');
+        toast.info(t('common.offlineToast'));
       }
       return;
     }
@@ -72,16 +75,16 @@ export default function App() {
         await clearSessionAndOfflineCache();
         setSession(null);
         setOverview(null);
-        toast.info('Sesi Anda telah berakhir. Silakan masuk kembali.');
+        toast.info(t('common.sessionExpired'));
         return;
       }
       const cached = loadCachedTenantOverview(session.activeCompanyId);
       if (cached) setOverview(cached);
-      toast.error(err instanceof Error ? err.message : 'Gagal memuat data workspace');
+      toast.error(err instanceof Error ? err.message : t('common.loadWorkspaceError'));
     } finally {
       setLoadingOverview(false);
     }
-  }, [session]);
+  }, [session, t]);
 
   useEffect(() => {
     void refreshOverview();
@@ -100,7 +103,7 @@ export default function App() {
     const updated = { ...session, activeCompanyId: companyId };
     saveSession(updated);
     setSession(updated);
-    toast.success('Konteks perusahaan diperbarui');
+    toast.success(t('common.companySwitched'));
   }
 
   if (!session) {

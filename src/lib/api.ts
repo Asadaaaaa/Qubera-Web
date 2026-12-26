@@ -148,7 +148,7 @@ export async function apiLogin(identity: string, password: string): Promise<Sess
 
   const json = await res.json();
   if (!res.ok) {
-    throw new Error(json?.message ?? 'Login gagal');
+    throw new Error(json?.message ?? 'Sign in failed');
   }
 
   const session: SessionData = {
@@ -178,14 +178,14 @@ export async function apiRegisterCompany(payload: {
 
   const regJson = await regRes.json();
   if (!regRes.ok) {
-    throw new Error(regJson?.message ?? 'Pendaftaran gagal');
+    throw new Error(regJson?.message ?? 'Registration failed');
   }
 
   return apiLogin(payload.username, payload.password);
 }
 
 export class UnauthorizedError extends Error {
-  constructor(message = 'Sesi berakhir. Silakan masuk kembali.') {
+  constructor(message = 'Session expired. Please sign in again.') {
     super(message);
     this.name = 'UnauthorizedError';
   }
@@ -227,7 +227,7 @@ export async function apiFetchTenantOverview(
 
   if (compRes.status === 401) {
     const compJson = await compRes.json().catch(() => null);
-    throw new UnauthorizedError(compJson?.message ?? 'Sesi berakhir. Silakan masuk kembali.');
+    throw new UnauthorizedError(compJson?.message ?? 'Session expired. Please sign in again.');
   }
 
   const [compJson, empJson, invJson, roleJson] = await Promise.all([
@@ -238,7 +238,7 @@ export async function apiFetchTenantOverview(
   ]);
 
   if (!compRes.ok) {
-    throw new Error(compJson?.message ?? 'Gagal memuat data perusahaan');
+    throw new Error(compJson?.message ?? 'Failed to load company data');
   }
 
   const data: TenantOverviewData = {
@@ -281,7 +281,7 @@ export async function apiCreateBranch(
   });
   const json = await res.json();
   if (!res.ok) {
-    throw new Error(json?.message ?? 'Gagal menambah cabang');
+    throw new Error(json?.message ?? 'Failed to create branch');
   }
 }
 
@@ -297,7 +297,7 @@ export async function apiCreateInvitation(
   });
   const json = await res.json();
   if (!res.ok) {
-    throw new Error(json?.message ?? 'Gagal membuat undangan pegawai');
+    throw new Error(json?.message ?? 'Failed to create invitation');
   }
   return json.data;
 }
@@ -314,7 +314,7 @@ export async function apiCreateRole(
   });
   const json = await res.json();
   if (!res.ok) {
-    throw new Error(json?.message ?? 'Gagal membuat role baru');
+    throw new Error(json?.message ?? 'Failed to create role');
   }
 }
 

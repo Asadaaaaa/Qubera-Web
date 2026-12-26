@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { Area, AreaChart, CartesianGrid, XAxis } from 'recharts';
 import { Badge } from '@/components/ui/badge';
 import {
@@ -22,52 +22,62 @@ import {
   SelectTrigger,
   SelectValue
 } from '@/components/ui/select';
+import { useI18n } from '@/lib/i18n';
 
 const previewData = [
-  { date: '13 Des', tepatWaktu: 18, terlambat: 2 },
-  { date: '14 Des', tepatWaktu: 19, terlambat: 1 },
-  { date: '15 Des', tepatWaktu: 17, terlambat: 3 },
-  { date: '16 Des', tepatWaktu: 20, terlambat: 1 },
-  { date: '17 Des', tepatWaktu: 19, terlambat: 2 },
-  { date: '18 Des', tepatWaktu: 16, terlambat: 2 },
-  { date: '19 Des', tepatWaktu: 18, terlambat: 1 },
-  { date: '20 Des', tepatWaktu: 20, terlambat: 0 },
-  { date: '21 Des', tepatWaktu: 19, terlambat: 2 },
-  { date: '22 Des', tepatWaktu: 21, terlambat: 1 },
-  { date: '23 Des', tepatWaktu: 20, terlambat: 1 },
-  { date: '24 Des', tepatWaktu: 18, terlambat: 2 },
-  { date: '25 Des', tepatWaktu: 17, terlambat: 1 },
-  { date: '26 Des', tepatWaktu: 20, terlambat: 1 }
+  { date: '13 Dec', onTime: 18, lateOrOut: 2 },
+  { date: '14 Dec', onTime: 19, lateOrOut: 1 },
+  { date: '15 Dec', onTime: 17, lateOrOut: 3 },
+  { date: '16 Dec', onTime: 20, lateOrOut: 1 },
+  { date: '17 Dec', onTime: 19, lateOrOut: 2 },
+  { date: '18 Dec', onTime: 16, lateOrOut: 2 },
+  { date: '19 Dec', onTime: 18, lateOrOut: 1 },
+  { date: '20 Dec', onTime: 20, lateOrOut: 0 },
+  { date: '21 Dec', onTime: 19, lateOrOut: 2 },
+  { date: '22 Dec', onTime: 21, lateOrOut: 1 },
+  { date: '23 Dec', onTime: 20, lateOrOut: 1 },
+  { date: '24 Dec', onTime: 18, lateOrOut: 2 },
+  { date: '25 Dec', onTime: 17, lateOrOut: 1 },
+  { date: '26 Dec', onTime: 20, lateOrOut: 1 }
 ];
 
-const chartConfig = {
-  tepatWaktu: {
-    label: 'Tepat Waktu',
-    color: 'var(--chart-1)'
-  },
-  terlambat: {
-    label: 'Luar Radius / Terlambat',
-    color: 'var(--chart-2)'
-  }
-} satisfies ChartConfig;
-
 export function AttendanceChart() {
+  const { locale, t } = useI18n();
   const [range, setRange] = useState<'7d' | '14d'>('14d');
-  const filtered = range === '7d' ? previewData.slice(-7) : previewData;
+
+  const chartConfig = useMemo<ChartConfig>(
+    () => ({
+      onTime: {
+        label: t('chart.onTime'),
+        color: 'var(--chart-1)'
+      },
+      lateOrOut: {
+        label: t('chart.lateOrOut'),
+        color: 'var(--chart-2)'
+      }
+    }),
+    [t]
+  );
+
+  const filtered = useMemo(() => {
+    const slice = range === '7d' ? previewData.slice(-7) : previewData;
+    return slice.map((d) => ({
+      ...d,
+      label: locale === 'id' ? d.date.replace('Dec', 'Des') : d.date
+    }));
+  }, [range, locale]);
 
   return (
     <Card className="mx-4 lg:mx-6">
       <CardHeader className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <div className="flex items-center gap-2">
-            <CardTitle className="text-base">Tren Kehadiran</CardTitle>
+            <CardTitle className="text-base">{t('chart.title')}</CardTitle>
             <Badge variant="outline" className="text-[10px]">
-              Preview P1 (Data Ilustrasi)
+              {t('chart.previewBadge')}
             </Badge>
           </div>
-          <CardDescription>
-            Grafik kehadiran radius & approval luar kantor akan tersambung saat modul P1 aktif.
-          </CardDescription>
+          <CardDescription>{t('chart.desc')}</CardDescription>
         </div>
         <CardAction>
           <Select value={range} onValueChange={(v) => setRange(v as '7d' | '14d')}>
@@ -75,8 +85,8 @@ export function AttendanceChart() {
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
-              <SelectItem value="14d">14 hari terakhir</SelectItem>
-              <SelectItem value="7d">7 hari terakhir</SelectItem>
+              <SelectItem value="14d">{t('chart.range14')}</SelectItem>
+              <SelectItem value="7d">{t('chart.range7')}</SelectItem>
             </SelectContent>
           </Select>
         </CardAction>
@@ -85,30 +95,30 @@ export function AttendanceChart() {
         <ChartContainer config={chartConfig} className="aspect-auto h-[230px] w-full">
           <AreaChart data={filtered}>
             <defs>
-              <linearGradient id="fillTepatWaktu" x1="0" y1="0" x2="0" y2="1">
-                <stop offset="5%" stopColor="var(--color-tepatWaktu)" stopOpacity={0.35} />
-                <stop offset="95%" stopColor="var(--color-tepatWaktu)" stopOpacity={0.02} />
+              <linearGradient id="fillOnTime" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="5%" stopColor="var(--color-onTime)" stopOpacity={0.35} />
+                <stop offset="95%" stopColor="var(--color-onTime)" stopOpacity={0.02} />
               </linearGradient>
-              <linearGradient id="fillTerlambat" x1="0" y1="0" x2="0" y2="1">
-                <stop offset="5%" stopColor="var(--color-terlambat)" stopOpacity={0.3} />
-                <stop offset="95%" stopColor="var(--color-terlambat)" stopOpacity={0.02} />
+              <linearGradient id="fillLateOrOut" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="5%" stopColor="var(--color-lateOrOut)" stopOpacity={0.3} />
+                <stop offset="95%" stopColor="var(--color-lateOrOut)" stopOpacity={0.02} />
               </linearGradient>
             </defs>
             <CartesianGrid vertical={false} strokeDasharray="3 3" />
-            <XAxis dataKey="date" tickLine={false} axisLine={false} tickMargin={8} />
+            <XAxis dataKey="label" tickLine={false} axisLine={false} tickMargin={8} />
             <ChartTooltip content={<ChartTooltipContent indicator="dot" />} />
             <Area
-              dataKey="terlambat"
+              dataKey="lateOrOut"
               type="monotone"
-              fill="url(#fillTerlambat)"
-              stroke="var(--color-terlambat)"
+              fill="url(#fillLateOrOut)"
+              stroke="var(--color-lateOrOut)"
               stackId="a"
             />
             <Area
-              dataKey="tepatWaktu"
+              dataKey="onTime"
               type="monotone"
-              fill="url(#fillTepatWaktu)"
-              stroke="var(--color-tepatWaktu)"
+              fill="url(#fillOnTime)"
+              stroke="var(--color-onTime)"
               stackId="a"
             />
           </AreaChart>
@@ -117,4 +127,3 @@ export function AttendanceChart() {
     </Card>
   );
 }
-

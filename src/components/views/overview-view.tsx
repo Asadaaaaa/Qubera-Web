@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import { Search } from 'lucide-react';
-import { SectionCards } from '@/components/section-cards';
 import { AttendanceChart } from '@/components/attendance-chart';
+import { SectionCards } from '@/components/section-cards';
 import { Badge } from '@/components/ui/badge';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
@@ -15,12 +15,14 @@ import {
 } from '@/components/ui/table';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import type { TenantOverviewData } from '@/lib/api';
+import { useI18n } from '@/lib/i18n';
 
 interface OverviewViewProps {
   overview: TenantOverviewData;
 }
 
 export function OverviewView({ overview }: OverviewViewProps) {
+  const { t } = useI18n();
   const [query, setQuery] = useState('');
 
   const filteredEmployees = useMemo(() => {
@@ -52,15 +54,15 @@ export function OverviewView({ overview }: OverviewViewProps) {
         <Card>
           <CardHeader className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
             <div>
-              <CardTitle className="text-base">Ringkasan Data Organisasi</CardTitle>
+              <CardTitle className="text-base">{t('overview.tableTitle')}</CardTitle>
               <CardDescription>
-                Data langsung dari PostgreSQL terisolasi untuk perusahaan {overview.company.name}.
+                {t('overview.tableDesc', { company: overview.company.name })}
               </CardDescription>
             </div>
             <div className="relative w-full sm:w-64">
               <Search className="pointer-events-none absolute left-2.5 top-2.5 size-3.5 text-muted-foreground" />
               <Input
-                placeholder="Cari pegawai atau cabang..."
+                placeholder={t('common.searchPlaceholder')}
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
                 className="pl-8 h-8 text-xs"
@@ -71,10 +73,10 @@ export function OverviewView({ overview }: OverviewViewProps) {
             <Tabs defaultValue="employees">
               <TabsList className="mb-3">
                 <TabsTrigger value="employees">
-                  Pegawai ({overview.employees.length})
+                  {t('overview.tabEmployees', { count: overview.employees.length })}
                 </TabsTrigger>
                 <TabsTrigger value="branches">
-                  Cabang ({overview.branches.length})
+                  {t('overview.tabBranches', { count: overview.branches.length })}
                 </TabsTrigger>
               </TabsList>
 
@@ -83,19 +85,19 @@ export function OverviewView({ overview }: OverviewViewProps) {
                   <Table>
                     <TableHeader>
                       <TableRow>
-                        <TableHead>Kode</TableHead>
-                        <TableHead>Nama</TableHead>
-                        <TableHead>Identitas</TableHead>
-                        <TableHead>Cabang</TableHead>
-                        <TableHead>Role</TableHead>
-                        <TableHead>Status</TableHead>
+                        <TableHead>{t('overview.colCode')}</TableHead>
+                        <TableHead>{t('overview.colName')}</TableHead>
+                        <TableHead>{t('overview.colIdentity')}</TableHead>
+                        <TableHead>{t('overview.colBranches')}</TableHead>
+                        <TableHead>{t('overview.colRoles')}</TableHead>
+                        <TableHead>{t('overview.colStatus')}</TableHead>
                       </TableRow>
                     </TableHeader>
                     <TableBody>
                       {filteredEmployees.length === 0 ? (
                         <TableRow>
                           <TableCell colSpan={6} className="text-center text-muted-foreground py-8">
-                            Tidak ada pegawai yang cocok.
+                            {t('overview.emptyEmployees')}
                           </TableCell>
                         </TableRow>
                       ) : (
@@ -136,18 +138,18 @@ export function OverviewView({ overview }: OverviewViewProps) {
                   <Table>
                     <TableHeader>
                       <TableRow>
-                        <TableHead>Kode</TableHead>
-                        <TableHead>Nama Cabang</TableHead>
-                        <TableHead>Alamat</TableHead>
-                        <TableHead>Zona Waktu</TableHead>
-                        <TableHead>Tipe</TableHead>
+                        <TableHead>{t('common.code')}</TableHead>
+                        <TableHead>{t('common.name')}</TableHead>
+                        <TableHead>{t('common.address')}</TableHead>
+                        <TableHead>{t('common.timezone')}</TableHead>
+                        <TableHead>{t('common.type')}</TableHead>
                       </TableRow>
                     </TableHeader>
                     <TableBody>
                       {filteredBranches.length === 0 ? (
                         <TableRow>
                           <TableCell colSpan={5} className="text-center text-muted-foreground py-8">
-                            Tidak ada cabang yang cocok.
+                            {t('overview.emptyBranches')}
                           </TableCell>
                         </TableRow>
                       ) : (
@@ -156,12 +158,15 @@ export function OverviewView({ overview }: OverviewViewProps) {
                             <TableCell className="font-mono text-xs font-medium">{b.code}</TableCell>
                             <TableCell className="font-medium">{b.name}</TableCell>
                             <TableCell className="text-xs text-muted-foreground">
-                              {b.address ?? 'Belum diisi'}
+                              {b.address ?? t('common.notFilled')}
                             </TableCell>
                             <TableCell className="text-xs font-mono">{b.timezone}</TableCell>
                             <TableCell>
-                              <Badge variant={b.isHeadquarters ? 'default' : 'secondary'} className="text-[11px]">
-                                {b.isHeadquarters ? 'HQ' : 'Cabang'}
+                              <Badge
+                                variant={b.isHeadquarters ? 'default' : 'secondary'}
+                                className="text-[11px]"
+                              >
+                                {b.isHeadquarters ? t('common.hq') : t('common.branch')}
                               </Badge>
                             </TableCell>
                           </TableRow>
@@ -178,4 +183,3 @@ export function OverviewView({ overview }: OverviewViewProps) {
     </div>
   );
 }
-

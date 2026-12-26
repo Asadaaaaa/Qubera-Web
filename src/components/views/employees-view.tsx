@@ -32,6 +32,7 @@ import {
 } from '@/components/ui/table';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { apiCreateInvitation, type TenantOverviewData } from '@/lib/api';
+import { useI18n } from '@/lib/i18n';
 
 interface EmployeesViewProps {
   token: string;
@@ -48,6 +49,7 @@ export function EmployeesView({
   isOnline,
   onRefresh
 }: EmployeesViewProps) {
+  const { locale, t } = useI18n();
   const [search, setSearch] = useState('');
   const [open, setOpen] = useState(false);
   const [email, setEmail] = useState('');
@@ -78,11 +80,11 @@ export function EmployeesView({
         branchId: branchId === 'none' ? undefined : branchId
       });
       setIssuedToken({ email: created.email, token: created.invitationToken });
-      toast.success(`Undangan dikirim ke ${created.email}`);
+      toast.success(t('employees.invitedToast', { email: created.email }));
       setEmail('');
       await onRefresh();
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : 'Gagal membuat undangan');
+      toast.error(err instanceof Error ? err.message : t('employees.inviteError'));
     } finally {
       setSubmitting(false);
     }
@@ -90,7 +92,7 @@ export function EmployeesView({
 
   async function copyToken(value: string) {
     await navigator.clipboard.writeText(value);
-    toast.success('Token undangan disalin');
+    toast.success(t('employees.copiedToast'));
   }
 
   return (
@@ -100,18 +102,16 @@ export function EmployeesView({
           <div className="space-y-1">
             <CardTitle className="text-base flex items-center gap-2">
               <Users className="size-4" />
-              Pegawai & Undangan
+              {t('employees.cardTitle')}
             </CardTitle>
-            <CardDescription>
-              Kelola daftar pegawai aktif serta kirim undangan onboarding berbasis token.
-            </CardDescription>
+            <CardDescription>{t('employees.cardDesc')}</CardDescription>
           </div>
 
           <div className="flex items-center gap-2">
             <div className="relative w-48 sm:w-56">
               <Search className="pointer-events-none absolute left-2.5 top-2.5 size-3.5 text-muted-foreground" />
               <Input
-                placeholder="Cari nama/email..."
+                placeholder={t('common.searchEmployeesPlaceholder')}
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
                 className="pl-8 h-8 text-xs"
@@ -128,21 +128,21 @@ export function EmployeesView({
               <DialogTrigger asChild>
                 <Button size="sm" disabled={!isOnline}>
                   <MailPlus className="size-4 mr-1.5" />
-                  Undang Pegawai
+                  {t('employees.inviteButton')}
                 </Button>
               </DialogTrigger>
               <DialogContent>
                 <DialogHeader>
-                  <DialogTitle>Undang Pegawai Baru</DialogTitle>
+                  <DialogTitle>{t('employees.dialogTitle')}</DialogTitle>
                   <DialogDescription>
-                    Buat token undangan terikat ke perusahaan {overview.company.name}.
+                    {t('employees.dialogDesc', { company: overview.company.name })}
                   </DialogDescription>
                 </DialogHeader>
 
                 {issuedToken ? (
                   <div className="space-y-3 py-2">
                     <p className="text-sm">
-                      Token undangan untuk <span className="font-medium">{issuedToken.email}</span> berhasil dibuat:
+                      {t('employees.issuedMessage', { email: issuedToken.email })}
                     </p>
                     <div className="flex items-center gap-2">
                       <Input readOnly value={issuedToken.token} className="font-mono text-xs" />
@@ -155,30 +155,28 @@ export function EmployeesView({
                         <Copy className="size-4" />
                       </Button>
                     </div>
-                    <p className="text-xs text-muted-foreground">
-                      Simpan token ini — server hanya menyimpan hash SHA-256 di database. Pengiriman email otomatis tersedia di P1.
-                    </p>
+                    <p className="text-xs text-muted-foreground">{t('employees.issuedNote')}</p>
                     <DialogFooter>
                       <Button type="button" onClick={() => setOpen(false)}>
-                        Selesai
+                        {t('common.done')}
                       </Button>
                     </DialogFooter>
                   </div>
                 ) : (
                   <form onSubmit={handleInvite} className="grid gap-4 py-2">
                     <div className="grid gap-2">
-                      <Label htmlFor="inv-email">Email Pegawai</Label>
+                      <Label htmlFor="inv-email">{t('employees.emailLabel')}</Label>
                       <Input
                         id="inv-email"
                         type="email"
-                        placeholder="pegawai@perusahaan.id"
+                        placeholder={t('employees.emailPlaceholder')}
                         value={email}
                         onChange={(e) => setEmail(e.target.value)}
                         required
                       />
                     </div>
                     <div className="grid gap-2">
-                      <Label>Role</Label>
+                      <Label>{t('common.role')}</Label>
                       <Select value={roleSlug} onValueChange={setRoleSlug}>
                         <SelectTrigger>
                           <SelectValue />
@@ -193,13 +191,13 @@ export function EmployeesView({
                       </Select>
                     </div>
                     <div className="grid gap-2">
-                      <Label>Cabang Penempatan (opsional)</Label>
+                      <Label>{t('employees.branchAssignLabel')}</Label>
                       <Select value={branchId} onValueChange={setBranchId}>
                         <SelectTrigger>
                           <SelectValue />
                         </SelectTrigger>
                         <SelectContent>
-                          <SelectItem value="none">Belum ditentukan</SelectItem>
+                          <SelectItem value="none">{t('common.none')}</SelectItem>
                           {overview.branches.map((b) => (
                             <SelectItem key={b.id} value={b.id}>
                               {b.name} ({b.code})
@@ -210,10 +208,10 @@ export function EmployeesView({
                     </div>
                     <DialogFooter>
                       <Button type="button" variant="outline" onClick={() => setOpen(false)}>
-                        Batal
+                        {t('common.cancel')}
                       </Button>
                       <Button type="submit" disabled={submitting}>
-                        {submitting ? 'Membuat...' : 'Buat Undangan'}
+                        {submitting ? t('employees.creatingInvite') : t('employees.submitInvite')}
                       </Button>
                     </DialogFooter>
                   </form>
@@ -227,10 +225,10 @@ export function EmployeesView({
           <Tabs defaultValue="directory">
             <TabsList className="mb-3">
               <TabsTrigger value="directory">
-                Direktori ({overview.employees.length})
+                {t('employees.tabDirectory', { count: overview.employees.length })}
               </TabsTrigger>
               <TabsTrigger value="invitations">
-                Undangan ({overview.invitations.length})
+                {t('employees.tabInvitations', { count: overview.invitations.length })}
               </TabsTrigger>
             </TabsList>
 
@@ -239,12 +237,12 @@ export function EmployeesView({
                 <Table>
                   <TableHeader>
                     <TableRow>
-                      <TableHead>Kode</TableHead>
-                      <TableHead>Pegawai</TableHead>
-                      <TableHead>Telepon</TableHead>
-                      <TableHead>Cabang</TableHead>
-                      <TableHead>Role</TableHead>
-                      <TableHead>Billing</TableHead>
+                      <TableHead>{t('common.code')}</TableHead>
+                      <TableHead>{t('nav.employees')}</TableHead>
+                      <TableHead>{t('common.phone')}</TableHead>
+                      <TableHead>{t('nav.branches')}</TableHead>
+                      <TableHead>{t('common.roles')}</TableHead>
+                      <TableHead>{t('common.billing')}</TableHead>
                     </TableRow>
                   </TableHeader>
                   <TableBody>
@@ -274,7 +272,9 @@ export function EmployeesView({
                         </TableCell>
                         <TableCell>
                           <Badge variant="outline" className="text-[11px]">
-                            {emp.countsForBilling ? '1 Seat' : 'Dikecualikan'}
+                            {emp.countsForBilling
+                              ? t('employees.seatCounted')
+                              : t('employees.seatExcluded')}
                           </Badge>
                         </TableCell>
                       </TableRow>
@@ -289,17 +289,17 @@ export function EmployeesView({
                 <Table>
                   <TableHeader>
                     <TableRow>
-                      <TableHead>Email</TableHead>
-                      <TableHead>Role</TableHead>
-                      <TableHead>Status</TableHead>
-                      <TableHead>Berlaku Sampai</TableHead>
+                      <TableHead>{t('common.email')}</TableHead>
+                      <TableHead>{t('common.role')}</TableHead>
+                      <TableHead>{t('common.status')}</TableHead>
+                      <TableHead>{t('employees.expiresAt')}</TableHead>
                     </TableRow>
                   </TableHeader>
                   <TableBody>
                     {overview.invitations.length === 0 ? (
                       <TableRow>
                         <TableCell colSpan={4} className="text-center text-muted-foreground py-8">
-                          Belum ada undangan pegawai yang dikirim.
+                          {t('employees.emptyInvitations')}
                         </TableCell>
                       </TableRow>
                     ) : (
@@ -317,11 +317,14 @@ export function EmployeesView({
                             </Badge>
                           </TableCell>
                           <TableCell className="text-xs text-muted-foreground">
-                            {new Date(inv.expiresAt).toLocaleDateString('id-ID', {
-                              day: '2-digit',
-                              month: 'short',
-                              year: 'numeric'
-                            })}
+                            {new Date(inv.expiresAt).toLocaleDateString(
+                              locale === 'id' ? 'id-ID' : 'en-US',
+                              {
+                                day: '2-digit',
+                                month: 'short',
+                                year: 'numeric'
+                              }
+                            )}
                           </TableCell>
                         </TableRow>
                       ))
@@ -336,4 +339,3 @@ export function EmployeesView({
     </div>
   );
 }
-
