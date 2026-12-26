@@ -73,8 +73,7 @@ export function LandingPage({ isAuthenticated, onNavigate }: LandingPageProps) {
   const statementWords = useMemo(() => t('landing.statementBody').split(/\s+/), [t]);
 
   useEffect(() => {
-    const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    if (reducedMotion || !rootRef.current) return;
+    if (!rootRef.current) return;
 
     const lenis = new Lenis({
       lerp: 0.08,
@@ -470,16 +469,23 @@ export function LandingPage({ isAuthenticated, onNavigate }: LandingPageProps) {
           <ThreeField theme={theme} variant="hero" className="absolute inset-0 h-full w-full" />
 
           <div className="relative z-10 mx-auto max-w-6xl px-6">
-            <div className="mx-auto max-w-3xl text-center space-y-5">
-              <h1 className="text-5xl sm:text-7xl md:text-[90px] font-medium tracking-[-0.045em] leading-[1.02]">
-                <span className="inline-block overflow-hidden align-bottom pb-1">
-                  <span className="hero-title-word inline-block">
-                    {t('landing.heroTitleLead')}
+            <div className="mx-auto max-w-4xl text-center space-y-4">
+              <h1 className="text-5xl sm:text-7xl md:text-[84px] font-medium tracking-[-0.045em] leading-[1.03]">
+                <span className="block">
+                  <span className="inline-block overflow-hidden align-bottom pb-1">
+                    <span className="hero-title-word inline-block">
+                      {t('landing.heroTitleLead')}
+                    </span>
+                  </span>{' '}
+                  <span className="inline-block overflow-hidden align-bottom pb-1">
+                    <span className="hero-title-word inline-block font-serif-accent tracking-normal text-foreground">
+                      {t('landing.heroTitleAccent')}
+                    </span>
                   </span>
-                </span>{' '}
-                <span className="inline-block overflow-hidden align-bottom pb-1">
-                  <span className="hero-title-word inline-block font-serif-accent tracking-normal text-foreground">
-                    {t('landing.heroTitleAccent')}
+                </span>
+                <span className="block overflow-hidden pb-1.5 mt-1 text-3xl sm:text-5xl md:text-[54px] font-normal tracking-[-0.035em] leading-[1.12] text-muted-foreground">
+                  <span className="hero-title-word inline-block">
+                    {t('landing.heroTitleSub')}
                   </span>
                 </span>
               </h1>
