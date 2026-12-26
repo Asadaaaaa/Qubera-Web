@@ -362,3 +362,4 @@ export function LoginPage({ onAuthenticated }: LoginPageProps) {
     </div>
   );
 }
+

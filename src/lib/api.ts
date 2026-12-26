@@ -184,6 +184,34 @@ export async function apiRegisterCompany(payload: {
   return apiLogin(payload.username, payload.password);
 }
 
+export class UnauthorizedError extends Error {
+  constructor(message = 'Sesi berakhir. Silakan masuk kembali.') {
+    super(message);
+    this.name = 'UnauthorizedError';
+  }
+}
+
+export async function apiRefreshSession(session: SessionData): Promise<SessionData | null> {
+  try {
+    const res = await fetch(`${API_BASE_URL}/auth/refresh-token`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ refreshToken: session.refreshToken })
+    });
+    if (!res.ok) return null;
+    const json = await res.json();
+    const updated: SessionData = {
+      ...session,
+      token: json.data.token,
+      refreshToken: json.data.refreshToken
+    };
+    saveSession(updated);
+    return updated;
+  } catch {
+    return null;
+  }
+}
+
 export async function apiFetchTenantOverview(
   token: string,
   companyId: string
@@ -196,6 +224,11 @@ export async function apiFetchTenantOverview(
     fetch(`${API_BASE_URL}/employees/invitations`, { headers }),
     fetch(`${API_BASE_URL}/roles`, { headers })
   ]);
+
+  if (compRes.status === 401) {
+    const compJson = await compRes.json().catch(() => null);
+    throw new UnauthorizedError(compJson?.message ?? 'Sesi berakhir. Silakan masuk kembali.');
+  }
 
   const [compJson, empJson, invJson, roleJson] = await Promise.all([
     compRes.json(),

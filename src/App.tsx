@@ -13,9 +13,12 @@ import { RolesView } from '@/components/views/roles-view';
 import {
   apiFetchTenantOverview,
   apiLogout,
+  apiRefreshSession,
+  clearSessionAndOfflineCache,
   loadCachedTenantOverview,
   loadSession,
   saveSession,
+  UnauthorizedError,
   type SessionData,
   type TenantOverviewData
 } from '@/lib/api';
@@ -60,23 +63,36 @@ export default function App() {
       const data = await apiFetchTenantOverview(session.token, session.activeCompanyId);
       setOverview(data);
     } catch (err) {
+      if (err instanceof UnauthorizedError) {
+        const refreshed = await apiRefreshSession(session);
+        if (refreshed) {
+          setSession(refreshed);
+          return;
+        }
+        await clearSessionAndOfflineCache();
+        setSession(null);
+        setOverview(null);
+        toast.info('Sesi Anda telah berakhir. Silakan masuk kembali.');
+        return;
+      }
       const cached = loadCachedTenantOverview(session.activeCompanyId);
       if (cached) setOverview(cached);
       toast.error(err instanceof Error ? err.message : 'Gagal memuat data workspace');
     } finally {
       setLoadingOverview(false);
     }
-  }, [session?.token, session?.activeCompanyId]);
+  }, [session]);
 
   useEffect(() => {
     void refreshOverview();
   }, [refreshOverview]);
 
   async function handleLogout() {
-    await apiLogout(session?.refreshToken);
+    const refreshToken = session?.refreshToken;
     setSession(null);
     setOverview(null);
     setActiveSection('overview');
+    await apiLogout(refreshToken);
   }
 
   function handleSwitchCompany(companyId: string) {

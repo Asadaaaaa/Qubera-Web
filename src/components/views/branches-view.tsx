@@ -184,3 +184,4 @@ export function BranchesView({
     </div>
   );
 }
+
