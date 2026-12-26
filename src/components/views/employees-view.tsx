@@ -629,6 +629,7 @@ export function EmployeesView({
             data={overview.employees}
             getRowId={(row) => row.id}
             onRowClick={(emp) => setDetailEmployee(emp)}
+            initialColumnVisibility={{ billing: false }}
             searchPlaceholder={t('common.searchEmployeesPlaceholder')}
             emptyMessage={t('overview.emptyEmployees')}
           />

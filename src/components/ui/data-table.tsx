@@ -265,6 +265,7 @@ interface DataTableProps<TData extends RowData> {
   emptyMessage?: ReactNode;
   getRowId?: (row: TData, index: number) => string;
   onRowClick?: (row: TData) => void;
+  initialColumnVisibility?: ColumnVisibilityState;
   className?: string;
 }
 
@@ -279,13 +280,16 @@ export function DataTable<TData extends RowData>({
   emptyMessage,
   getRowId,
   onRowClick,
+  initialColumnVisibility,
   className
 }: DataTableProps<TData>) {
   const { t } = useI18n();
   const [sorting, setSorting] = useState<SortingState>([]);
   const [columnFilters, setColumnFilters] = useState<ColumnFiltersState>([]);
   const [globalFilter, setGlobalFilter] = useState<string>('');
-  const [columnVisibility, setColumnVisibility] = useState<ColumnVisibilityState>({});
+  const [columnVisibility, setColumnVisibility] = useState<ColumnVisibilityState>(
+    () => initialColumnVisibility ?? {}
+  );
   const [pagination, setPagination] = useState<PaginationState>({
     pageIndex: 0,
     pageSize: defaultPageSize
