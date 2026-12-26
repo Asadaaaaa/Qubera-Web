@@ -153,7 +153,7 @@ const en = {
   'landing.mod5Name': 'Delivery & Logistics',
   'landing.mod5Tag': 'Planned',
 
-  'landing.wordmarkEyebrow': 'The Smart Attendance ERP',
+  'landing.wordmarkEyebrow': 'Next-Gen ERP',
 
   'landing.pricingEyebrow': 'Transparent Pricing',
   'landing.pricingTitle': 'Cheap and Simple Pricing, Built to Scale',
@@ -542,7 +542,7 @@ const id: Record<TranslationKey, string> = {
   'landing.mod5Name': 'Pengiriman & Logistik',
   'landing.mod5Tag': 'Roadmap',
 
-  'landing.wordmarkEyebrow': 'Platform ERP Smart Attendance',
+  'landing.wordmarkEyebrow': 'Next-Gen ERP',
 
   'landing.pricingEyebrow': 'Harga Transparan',
   'landing.pricingTitle': 'Harga Murah & Sederhana, Siap Tumbuh',
