@@ -1,21 +1,67 @@
-import { BadgeCheck, Languages, Moon, ShieldCheck, Sun } from 'lucide-react';
+import { useState } from 'react';
+import {
+  BadgeCheck,
+  CheckCircle2,
+  CreditCard,
+  FileText,
+  Languages,
+  Moon,
+  ShieldCheck,
+  SlidersHorizontal,
+  Sun,
+  User
+} from 'lucide-react';
 import { useTheme } from '@/components/ThemeProvider';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
-import type { SessionData } from '@/lib/api';
-import { useI18n } from '@/lib/i18n';
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow
+} from '@/components/ui/table';
+import { formatIdr, type SessionData, type TenantOverviewData } from '@/lib/api';
+import { useI18n, type TranslationKey } from '@/lib/i18n';
+
+export type AccountTab = 'account' | 'subscription' | 'invoices' | 'preferences' | 'security';
 
 interface AccountViewProps {
   session: SessionData;
+  overview: TenantOverviewData;
+  initialTab?: AccountTab;
 }
 
-export function AccountView({ session }: AccountViewProps) {
+const accountNavItems: Array<{
+  id: AccountTab;
+  labelKey: TranslationKey;
+  icon: typeof User;
+  badge?: string;
+}> = [
+  { id: 'account', labelKey: 'account.navAccount', icon: User },
+  { id: 'subscription', labelKey: 'account.navSubscription', icon: CreditCard },
+  { id: 'invoices', labelKey: 'account.navInvoices', icon: FileText, badge: 'P1' },
+  { id: 'preferences', labelKey: 'account.navPreferences', icon: SlidersHorizontal },
+  { id: 'security', labelKey: 'account.navSecurity', icon: ShieldCheck }
+];
+
+export function AccountView({
+  session,
+  overview,
+  initialTab = 'account'
+}: AccountViewProps) {
   const { theme, toggleTheme } = useTheme();
   const { locale, setLocale, t } = useI18n();
+  const [activeTab, setActiveTab] = useState<AccountTab>(initialTab);
+
+  const activeSeats = overview.employees.filter((e) => e.countsForBilling).length;
+  const billedSeats = Math.max(5, activeSeats);
+  const monthlyTotal = billedSeats * 15000;
 
   return (
-    <div className="flex flex-col gap-5 p-4 lg:p-6 max-w-3xl">
+    <div className="flex flex-col gap-5 p-4 lg:p-6 max-w-5xl">
       <div className="space-y-0.5">
         <h2 className="text-base font-semibold flex items-center gap-2">
           <BadgeCheck className="size-4" />
@@ -24,113 +70,270 @@ export function AccountView({ session }: AccountViewProps) {
         <p className="text-xs text-muted-foreground">{t('account.desc')}</p>
       </div>
 
-      <Card>
-        <CardHeader>
-          <CardTitle className="text-sm">{t('account.profileTitle')}</CardTitle>
-          <CardDescription>{t('account.profileDesc')}</CardDescription>
-        </CardHeader>
-        <CardContent className="grid sm:grid-cols-2 gap-3 text-xs">
-          <div className="rounded-lg border border-border p-3">
-            <p className="text-muted-foreground">{t('account.fullName')}</p>
-            <p className="font-medium mt-0.5">{session.user.name}</p>
-          </div>
-          <div className="rounded-lg border border-border p-3">
-            <p className="text-muted-foreground">{t('account.username')}</p>
-            <p className="font-mono font-medium mt-0.5">@{session.user.username}</p>
-          </div>
-          <div className="rounded-lg border border-border p-3">
-            <p className="text-muted-foreground">{t('account.email')}</p>
-            <p className="font-medium mt-0.5">{session.user.email}</p>
-          </div>
-          <div className="rounded-lg border border-border p-3">
-            <p className="text-muted-foreground">{t('account.phone')}</p>
-            <p className="font-medium mt-0.5">{session.user.phone ?? t('common.notFilled')}</p>
-          </div>
-          <div className="rounded-lg border border-border p-3 sm:col-span-2 flex items-center justify-between">
-            <div>
-              <p className="text-muted-foreground">{t('account.platformAccess')}</p>
-              <p className="font-medium mt-0.5">
-                {session.user.isPlatformAdmin ? t('account.yes') : t('account.no')}
-              </p>
-            </div>
-            {session.user.isPlatformAdmin && (
-              <Badge variant="default" className="gap-1 text-[10px]">
-                <ShieldCheck className="size-3" />
-                {t('nav.platformAdmin')}
-              </Badge>
-            )}
-          </div>
-        </CardContent>
-      </Card>
+      <div className="grid gap-6 md:grid-cols-[210px_1fr] items-start">
+        {/* Account Settings Sub-Navigation */}
+        <nav className="flex md:flex-col gap-1 overflow-x-auto pb-1 md:pb-0">
+          {accountNavItems.map((item) => {
+            const Icon = item.icon;
+            const isActive = activeTab === item.id;
+            return (
+              <button
+                key={item.id}
+                type="button"
+                onClick={() => setActiveTab(item.id)}
+                className={`flex shrink-0 items-center gap-2.5 rounded-md px-3 py-2 text-left text-xs font-medium transition-colors cursor-pointer ${
+                  isActive
+                    ? 'bg-accent text-accent-foreground'
+                    : 'text-muted-foreground hover:bg-muted hover:text-foreground'
+                }`}
+              >
+                <Icon className="size-3.5 shrink-0" />
+                <span className="truncate">{t(item.labelKey)}</span>
+                {item.badge && (
+                  <span className="ml-auto font-mono text-[10px] text-muted-foreground">
+                    {item.badge}
+                  </span>
+                )}
+              </button>
+            );
+          })}
+        </nav>
 
-      <Card>
-        <CardHeader>
-          <CardTitle className="text-sm">{t('account.activeMemberships')}</CardTitle>
-        </CardHeader>
-        <CardContent className="space-y-2">
-          {session.companies.map((c) => (
-            <div
-              key={c.companyId}
-              className="rounded-lg border border-border p-3 flex flex-wrap items-center justify-between gap-2 text-xs"
-            >
-              <div>
-                <p className="font-medium">{c.companyName}</p>
-                <p className="text-muted-foreground font-mono">
-                  {c.employeeCode} · {c.subscriptionStatus}
-                </p>
-              </div>
-              <div className="flex gap-1.5">
-                {c.roles.map((role) => (
-                  <Badge key={role} variant="secondary" className="text-[11px]">
-                    {role}
+        {/* Active Settings Content */}
+        <div className="min-w-0 space-y-5">
+          {activeTab === 'account' && (
+            <>
+              <Card>
+                <CardHeader>
+                  <CardTitle className="text-sm">{t('account.profileTitle')}</CardTitle>
+                  <CardDescription>{t('account.profileDesc')}</CardDescription>
+                </CardHeader>
+                <CardContent className="grid sm:grid-cols-2 gap-3 text-xs">
+                  <div className="rounded-lg border border-border p-3">
+                    <p className="text-muted-foreground">{t('account.fullName')}</p>
+                    <p className="font-medium mt-0.5">{session.user.name}</p>
+                  </div>
+                  <div className="rounded-lg border border-border p-3">
+                    <p className="text-muted-foreground">{t('account.username')}</p>
+                    <p className="font-mono font-medium mt-0.5">@{session.user.username}</p>
+                  </div>
+                  <div className="rounded-lg border border-border p-3">
+                    <p className="text-muted-foreground">{t('account.email')}</p>
+                    <p className="font-medium mt-0.5">{session.user.email}</p>
+                  </div>
+                  <div className="rounded-lg border border-border p-3">
+                    <p className="text-muted-foreground">{t('account.phone')}</p>
+                    <p className="font-medium mt-0.5">
+                      {session.user.phone ?? t('common.notFilled')}
+                    </p>
+                  </div>
+                  <div className="rounded-lg border border-border p-3 sm:col-span-2 flex items-center justify-between">
+                    <div>
+                      <p className="text-muted-foreground">{t('account.platformAccess')}</p>
+                      <p className="font-medium mt-0.5">
+                        {session.user.isPlatformAdmin ? t('account.yes') : t('account.no')}
+                      </p>
+                    </div>
+                    {session.user.isPlatformAdmin && (
+                      <Badge variant="default" className="gap-1 text-[10px]">
+                        <ShieldCheck className="size-3" />
+                        {t('nav.platformAdmin')}
+                      </Badge>
+                    )}
+                  </div>
+                </CardContent>
+              </Card>
+
+              <Card>
+                <CardHeader>
+                  <CardTitle className="text-sm">{t('account.activeMemberships')}</CardTitle>
+                </CardHeader>
+                <CardContent className="space-y-2">
+                  {session.companies.map((c) => (
+                    <div
+                      key={c.companyId}
+                      className="rounded-lg border border-border p-3 flex flex-wrap items-center justify-between gap-2 text-xs"
+                    >
+                      <div>
+                        <p className="font-medium">{c.companyName}</p>
+                        <p className="text-muted-foreground font-mono">
+                          {c.employeeCode} · {c.subscriptionStatus}
+                        </p>
+                      </div>
+                      <div className="flex gap-1.5">
+                        {c.roles.map((role) => (
+                          <Badge key={role} variant="secondary" className="text-[11px]">
+                            {role}
+                          </Badge>
+                        ))}
+                      </div>
+                    </div>
+                  ))}
+                </CardContent>
+              </Card>
+            </>
+          )}
+
+          {activeTab === 'subscription' && (
+            <Card>
+              <CardHeader>
+                <div className="flex items-center justify-between gap-2">
+                  <CardTitle className="text-sm flex items-center gap-2">
+                    <CreditCard className="size-4" />
+                    {t('billing.title')}
+                  </CardTitle>
+                  <Badge variant="secondary" className="uppercase text-[10px]">
+                    {overview.company.subscriptionStatus}
                   </Badge>
-                ))}
-              </div>
-            </div>
-          ))}
-        </CardContent>
-      </Card>
+                </div>
+                <CardDescription>{t('billing.desc')}</CardDescription>
+              </CardHeader>
+              <CardContent className="space-y-4">
+                <div className="grid sm:grid-cols-3 gap-3">
+                  <div className="rounded-lg border border-border p-3.5">
+                    <p className="text-xs text-muted-foreground">{t('billing.billableStaff')}</p>
+                    <p className="text-2xl font-semibold tabular-nums mt-1">{activeSeats}</p>
+                  </div>
+                  <div className="rounded-lg border border-border p-3.5">
+                    <p className="text-xs text-muted-foreground">{t('billing.billedSeats')}</p>
+                    <p className="text-2xl font-semibold tabular-nums mt-1">{billedSeats}</p>
+                  </div>
+                  <div className="rounded-lg border border-border p-3.5">
+                    <p className="text-xs text-muted-foreground">{t('billing.estTotal')}</p>
+                    <p className="text-2xl font-semibold tabular-nums mt-1">
+                      {formatIdr(monthlyTotal)}
+                    </p>
+                  </div>
+                </div>
+                <div className="rounded-lg bg-muted/50 border border-border p-3.5 text-xs text-muted-foreground space-y-1">
+                  <p className="font-medium text-foreground">{t('billing.midtransTitle')}</p>
+                  <p>{t('billing.midtrans1')}</p>
+                  <p>{t('billing.midtrans2')}</p>
+                  <p>{t('billing.midtrans3')}</p>
+                </div>
+              </CardContent>
+            </Card>
+          )}
 
-      <Card>
-        <CardHeader>
-          <CardTitle className="text-sm">{t('account.prefsTitle')}</CardTitle>
-          <CardDescription>{t('account.prefsDesc')}</CardDescription>
-        </CardHeader>
-        <CardContent className="flex flex-wrap gap-3">
-          <div className="flex items-center gap-1.5 rounded-lg border border-border p-1">
-            <Languages className="size-3.5 ml-2 text-muted-foreground" />
-            <Button
-              type="button"
-              size="sm"
-              variant={locale === 'en' ? 'default' : 'ghost'}
-              className="h-7 px-2.5 text-xs"
-              onClick={() => setLocale('en')}
-            >
-              EN
-            </Button>
-            <Button
-              type="button"
-              size="sm"
-              variant={locale === 'id' ? 'default' : 'ghost'}
-              className="h-7 px-2.5 text-xs"
-              onClick={() => setLocale('id')}
-            >
-              ID
-            </Button>
-          </div>
-          <Button type="button" variant="outline" size="sm" onClick={toggleTheme} className="h-9 gap-2 text-xs">
-            {theme === 'dark' ? <Sun className="size-3.5" /> : <Moon className="size-3.5" />}
-            <span>{theme === 'dark' ? t('common.lightMode') : t('common.darkMode')}</span>
-          </Button>
-        </CardContent>
-      </Card>
+          {activeTab === 'invoices' && (
+            <Card>
+              <CardHeader>
+                <div className="flex items-center justify-between gap-2">
+                  <CardTitle className="text-sm flex items-center gap-2">
+                    <FileText className="size-4" />
+                    {t('account.invoicesTitle')}
+                  </CardTitle>
+                  <Badge variant="outline" className="text-[10px]">
+                    {t('roadmap.p1Badge')}
+                  </Badge>
+                </div>
+                <CardDescription>{t('account.invoicesDesc')}</CardDescription>
+              </CardHeader>
+              <CardContent>
+                <div className="rounded-md border border-border overflow-hidden">
+                  <Table>
+                    <TableHeader>
+                      <TableRow>
+                        <TableHead>{t('account.invoicesColNumber')}</TableHead>
+                        <TableHead>{t('account.invoicesColPeriod')}</TableHead>
+                        <TableHead>{t('account.invoicesColSeats')}</TableHead>
+                        <TableHead>{t('account.invoicesColTotal')}</TableHead>
+                        <TableHead>{t('account.invoicesColStatus')}</TableHead>
+                      </TableRow>
+                    </TableHeader>
+                    <TableBody>
+                      <TableRow>
+                        <TableCell colSpan={5} className="text-center py-10 space-y-1">
+                          <p className="text-xs font-medium">{t('account.invoicesEmptyTitle')}</p>
+                          <p className="text-[11px] text-muted-foreground">
+                            {t('account.invoicesEmptyDesc')}
+                          </p>
+                        </TableCell>
+                      </TableRow>
+                    </TableBody>
+                  </Table>
+                </div>
+              </CardContent>
+            </Card>
+          )}
 
-      <Card>
-        <CardHeader>
-          <CardTitle className="text-sm">{t('account.securityTitle')}</CardTitle>
-          <CardDescription>{t('account.securityNote')}</CardDescription>
-        </CardHeader>
-      </Card>
+          {activeTab === 'preferences' && (
+            <Card>
+              <CardHeader>
+                <CardTitle className="text-sm">{t('account.prefsTitle')}</CardTitle>
+                <CardDescription>{t('account.prefsDesc')}</CardDescription>
+              </CardHeader>
+              <CardContent className="flex flex-wrap gap-3">
+                <div className="flex items-center gap-1.5 rounded-lg border border-border p-1">
+                  <Languages className="size-3.5 ml-2 text-muted-foreground" />
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant={locale === 'en' ? 'default' : 'ghost'}
+                    className="h-7 px-2.5 text-xs"
+                    onClick={() => setLocale('en')}
+                  >
+                    EN
+                  </Button>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant={locale === 'id' ? 'default' : 'ghost'}
+                    className="h-7 px-2.5 text-xs"
+                    onClick={() => setLocale('id')}
+                  >
+                    ID
+                  </Button>
+                </div>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={toggleTheme}
+                  className="h-9 gap-2 text-xs"
+                >
+                  {theme === 'dark' ? <Sun className="size-3.5" /> : <Moon className="size-3.5" />}
+                  <span>{theme === 'dark' ? t('common.lightMode') : t('common.darkMode')}</span>
+                </Button>
+              </CardContent>
+            </Card>
+          )}
+
+          {activeTab === 'security' && (
+            <Card>
+              <CardHeader>
+                <CardTitle className="text-sm flex items-center gap-2">
+                  <ShieldCheck className="size-4" />
+                  {t('account.securityTitle')}
+                </CardTitle>
+                <CardDescription>{t('account.securityDesc')}</CardDescription>
+              </CardHeader>
+              <CardContent className="space-y-3">
+                <div className="rounded-lg border border-border bg-muted/30 p-3.5 text-xs text-muted-foreground">
+                  {t('account.securityNote')}
+                </div>
+                <div className="space-y-2">
+                  {(
+                    [
+                      'roadmap.settingsItem1',
+                      'roadmap.settingsItem2',
+                      'roadmap.settingsItem3'
+                    ] as TranslationKey[]
+                  ).map((key) => (
+                    <div
+                      key={key}
+                      className="flex items-start gap-2.5 rounded-md border border-border bg-muted/30 px-3 py-2 text-xs"
+                    >
+                      <CheckCircle2 className="size-3.5 mt-0.5 shrink-0 text-muted-foreground" />
+                      <span>{t(key)}</span>
+                    </div>
+                  ))}
+                </div>
+              </CardContent>
+            </Card>
+          )}
+        </div>
+      </div>
     </div>
   );
 }

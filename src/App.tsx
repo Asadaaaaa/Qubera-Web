@@ -166,7 +166,9 @@ export default function App() {
             onRefresh={refreshOverview}
           />
         ) : activeSection === 'account' ? (
-          <AccountView session={session} />
+          <AccountView session={session} overview={overview} />
+        ) : activeSection === 'billing' ? (
+          <AccountView session={session} overview={overview} initialTab="subscription" />
         ) : (
           <RoadmapView section={activeSection} overview={overview} />
         )}

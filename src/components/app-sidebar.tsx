@@ -4,7 +4,6 @@ import {
   CalendarClock,
   ChevronRight,
   ChevronsUpDown,
-  CreditCard,
   GitBranch,
   KeyRound,
   Languages,
@@ -72,8 +71,7 @@ export const navSectionGroupKey: Partial<Record<NavSection, TranslationKey>> = {
   employees: 'nav.groupOrganization',
   roles: 'nav.groupOrganization',
   attendance: 'nav.groupOperations',
-  payroll: 'nav.groupOperations',
-  billing: 'nav.groupOperations'
+  payroll: 'nav.groupOperations'
 };
 
 interface AppSidebarProps {
@@ -117,8 +115,7 @@ const navGroups: NavGroupConfig[] = [
     defaultOpen: true,
     items: [
       { id: 'attendance', labelKey: 'nav.attendance', icon: CalendarClock, badge: 'P1' },
-      { id: 'payroll', labelKey: 'nav.payroll', icon: Wallet, badge: 'P2' },
-      { id: 'billing', labelKey: 'nav.billing', icon: CreditCard }
+      { id: 'payroll', labelKey: 'nav.payroll', icon: Wallet, badge: 'P2' }
     ]
   }
 ];
