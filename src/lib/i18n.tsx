@@ -570,7 +570,12 @@ const en = {
   'attendance.status_pending_approval': 'Pending',
   'attendance.status_pending': 'Pending',
   'attendance.status_approved': 'Approved',
-  'attendance.status_rejected': 'Rejected'
+  'attendance.status_rejected': 'Rejected',
+  'attendance.mapHint': 'Click the map or drag the pin to set coordinates.',
+  'attendance.mapCheckInHint': 'Drag the hollow pin or click the map to adjust your position.',
+  'attendance.mapSearchPlaceholder': 'Search place or street (e.g. Jl. Lorem Ipsum)...',
+  'attendance.mapSearchEmpty': 'No places found.',
+  'attendance.mapSearchError': 'Map search unavailable. Try clicking the map directly.'
 } as const;
 
 export type TranslationKey = keyof typeof en;
@@ -1141,7 +1146,12 @@ const id: Record<TranslationKey, string> = {
   'attendance.status_pending_approval': 'Menunggu',
   'attendance.status_pending': 'Menunggu',
   'attendance.status_approved': 'Disetujui',
-  'attendance.status_rejected': 'Ditolak'
+  'attendance.status_rejected': 'Ditolak',
+  'attendance.mapHint': 'Klik peta atau geser pin untuk menentukan titik koordinat.',
+  'attendance.mapCheckInHint': 'Geser pin berlubang atau klik peta untuk menyesuaikan posisi.',
+  'attendance.mapSearchPlaceholder': 'Cari lokasi atau jalan (mis. Jl. Lorem Ipsum)...',
+  'attendance.mapSearchEmpty': 'Lokasi tidak ditemukan.',
+  'attendance.mapSearchError': 'Pencarian peta tidak tersedia. Klik peta secara langsung.'
 };
 
 const dictionaries: Record<Locale, Record<TranslationKey, string>> = { en, id };

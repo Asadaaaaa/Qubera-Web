@@ -35,6 +35,7 @@ import {
 } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { LocationMap } from '@/components/ui/location-map';
 import {
   Select,
   SelectContent,
@@ -767,7 +768,7 @@ export function AttendanceView({ token, companyId, overview, isOnline }: Attenda
       </div>
 
       <Tabs value={activeTab} onValueChange={setActiveTab} className="space-y-4">
-        <TabsList className="flex h-auto w-full flex-nowrap justify-start gap-1 overflow-x-auto sm:w-fit">
+        <TabsList className="flex h-auto w-full flex-nowrap justify-start gap-1 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden sm:w-fit">
           <TabsTrigger value="clock">{t('attendance.tabClock')}</TabsTrigger>
           <TabsTrigger value="records">{t('attendance.tabRecords')}</TabsTrigger>
           <TabsTrigger value="approvals">
@@ -855,6 +856,30 @@ export function AttendanceView({ token, companyId, overview, isOnline }: Attenda
                         </Button>
                       </div>
                     </div>
+
+                    {selectedLocation && (
+                      <div className="space-y-1.5">
+                        <LocationMap
+                          latitude={selectedLocation.latitude}
+                          longitude={selectedLocation.longitude}
+                          radiusMeters={selectedLocation.radiusMeters}
+                          userLocation={{
+                            lat: Number.isFinite(Number(latInput)) ? Number(latInput) : selectedLocation.latitude,
+                            lng: Number.isFinite(Number(lngInput)) ? Number(lngInput) : selectedLocation.longitude
+                          }}
+                          withinRadius={distancePreview?.withinRadius ?? true}
+                          interactive
+                          onUserLocationChange={(lat, lng) => {
+                            setLatInput(lat.toFixed(6));
+                            setLngInput(lng.toFixed(6));
+                          }}
+                          className="h-52 sm:h-60"
+                        />
+                        <p className="text-[11px] text-muted-foreground">
+                          {t('attendance.mapCheckInHint')}
+                        </p>
+                      </div>
+                    )}
 
                     {distancePreview && (
                       <div className="flex flex-wrap items-center gap-2 rounded-lg border bg-muted/40 px-3 py-2 text-xs">
@@ -1098,68 +1123,124 @@ export function AttendanceView({ token, companyId, overview, isOnline }: Attenda
 
       {/* Add Location Dialog */}
       <Dialog open={addLocationOpen} onOpenChange={setAddLocationOpen}>
-        <DialogContent className="sm:max-w-md">
+        <DialogContent className="sm:max-w-lg">
           <DialogHeader>
             <DialogTitle>{t('attendance.addLocation')}</DialogTitle>
             <DialogDescription>{t('attendance.addLocationDesc')}</DialogDescription>
           </DialogHeader>
           <form onSubmit={handleCreateLocation} className="space-y-3">
-            <div className="space-y-1.5">
-              <Label>{t('attendance.branchLabel')}</Label>
-              <Select value={locBranchId} onValueChange={setLocBranchId}>
-                <SelectTrigger className="w-full">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  {overview.branches.map((b) => (
-                    <SelectItem key={b.id} value={b.id}>
-                      {b.name} ({b.code})
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
+            <div className="grid gap-3 sm:grid-cols-2">
+              <div className="space-y-1.5">
+                <Label>{t('attendance.branchLabel')}</Label>
+                <Select value={locBranchId} onValueChange={setLocBranchId}>
+                  <SelectTrigger className="w-full">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {overview.branches.map((b) => (
+                      <SelectItem key={b.id} value={b.id}>
+                        {b.name} ({b.code})
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+              <div className="space-y-1.5">
+                <Label>{t('attendance.locationName')}</Label>
+                <Input
+                  required
+                  value={locName}
+                  onChange={(e) => setLocName(e.target.value)}
+                  placeholder={t('attendance.locationNamePlaceholder')}
+                />
+              </div>
             </div>
-            <div className="space-y-1.5">
-              <Label>{t('attendance.locationName')}</Label>
-              <Input
-                required
-                value={locName}
-                onChange={(e) => setLocName(e.target.value)}
-                placeholder={t('attendance.locationNamePlaceholder')}
-              />
-            </div>
+
+            {addLocationOpen && (
+              <div className="space-y-1.5">
+                <LocationMap
+                  latitude={Number(locLat)}
+                  longitude={Number(locLng)}
+                  radiusMeters={Number(locRadius) || 100}
+                  interactive
+                  showSearch
+                  searchPlaceholder={t('attendance.mapSearchPlaceholder')}
+                  searchEmptyLabel={t('attendance.mapSearchEmpty')}
+                  searchErrorLabel={t('attendance.mapSearchError')}
+                  onChange={(lat, lng) => {
+                    setLocLat(lat.toFixed(6));
+                    setLocLng(lng.toFixed(6));
+                  }}
+                  className="h-52 sm:h-56"
+                />
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <p className="text-[11px] text-muted-foreground">{t('attendance.mapHint')}</p>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    className="h-7 px-2.5 text-xs"
+                    onClick={() => captureGps('location')}
+                  >
+                    <LocateFixed className="mr-1.5 size-3" />
+                    {t('attendance.useMyGps')}
+                  </Button>
+                </div>
+              </div>
+            )}
+
             <div className="grid grid-cols-2 gap-2">
               <div className="space-y-1.5">
-                <Label>{t('attendance.latitude')}</Label>
-                <Input required value={locLat} onChange={(e) => setLocLat(e.target.value)} />
+                <Label className="text-xs">{t('attendance.latitude')}</Label>
+                <Input
+                  required
+                  value={locLat}
+                  onChange={(e) => setLocLat(e.target.value)}
+                  className="h-8 font-mono text-xs"
+                />
               </div>
               <div className="space-y-1.5">
-                <Label>{t('attendance.longitude')}</Label>
-                <Input required value={locLng} onChange={(e) => setLocLng(e.target.value)} />
+                <Label className="text-xs">{t('attendance.longitude')}</Label>
+                <Input
+                  required
+                  value={locLng}
+                  onChange={(e) => setLocLng(e.target.value)}
+                  className="h-8 font-mono text-xs"
+                />
               </div>
             </div>
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              className="w-full"
-              onClick={() => captureGps('location')}
-            >
-              <LocateFixed className="mr-1.5 size-3.5" />
-              {t('attendance.useMyGps')}
-            </Button>
+
             <div className="space-y-1.5">
-              <Label>{t('attendance.radiusMeters')}</Label>
-              <Input
-                type="number"
-                min={10}
-                max={5000}
-                required
-                value={locRadius}
-                onChange={(e) => setLocRadius(e.target.value)}
-              />
+              <div className="flex items-center justify-between gap-2">
+                <Label className="text-xs">{t('attendance.radiusMeters')}</Label>
+                <span className="font-mono text-xs text-muted-foreground">
+                  {Number(locRadius) || 100}m
+                </span>
+              </div>
+              <div className="flex items-center gap-3">
+                <input
+                  type="range"
+                  min={10}
+                  max={1000}
+                  step={10}
+                  value={Math.min(1000, Math.max(10, Number(locRadius) || 100))}
+                  onChange={(e) => setLocRadius(e.target.value)}
+                  className="h-1.5 flex-1 cursor-pointer appearance-none rounded-lg bg-border accent-primary"
+                  aria-label={t('attendance.radiusMeters')}
+                />
+                <Input
+                  type="number"
+                  min={10}
+                  max={5000}
+                  required
+                  value={locRadius}
+                  onChange={(e) => setLocRadius(e.target.value)}
+                  className="h-8 w-20 font-mono text-xs"
+                />
+              </div>
             </div>
-            <div className="grid gap-2 pt-1 text-sm">
+
+            <div className="flex flex-wrap gap-x-4 gap-y-2 pt-1 text-xs">
               <label className="flex items-center gap-2">
                 <input
                   type="checkbox"
@@ -1434,18 +1515,27 @@ export function AttendanceView({ token, companyId, overview, isOnline }: Attenda
 
       {/* Location Detail Dialog */}
       <Dialog open={Boolean(detailLocation)} onOpenChange={(o) => !o && setDetailLocation(null)}>
-        <DialogContent className="sm:max-w-sm">
+        <DialogContent className="sm:max-w-md">
           <DialogHeader>
             <DialogTitle>{t('attendance.detailLocationTitle')}</DialogTitle>
             <DialogDescription>{detailLocation?.name}</DialogDescription>
           </DialogHeader>
           {detailLocation && (
-            <div className="space-y-2 text-xs">
-              <div className="flex justify-between"><span className="text-muted-foreground">{t('attendance.branchLabel')}</span><span>{detailLocation.branchName}</span></div>
-              <div className="flex justify-between"><span className="text-muted-foreground">{t('attendance.latitude')}</span><span className="font-mono">{detailLocation.latitude}</span></div>
-              <div className="flex justify-between"><span className="text-muted-foreground">{t('attendance.longitude')}</span><span className="font-mono">{detailLocation.longitude}</span></div>
-              <div className="flex justify-between"><span className="text-muted-foreground">{t('attendance.radiusMeters')}</span><span className="font-mono">{detailLocation.radiusMeters}m</span></div>
-              <div className="flex justify-between"><span className="text-muted-foreground">{t('attendance.colIps')}</span><span className="font-mono">{detailLocation.ips.length}</span></div>
+            <div className="space-y-3 text-xs">
+              <LocationMap
+                latitude={detailLocation.latitude}
+                longitude={detailLocation.longitude}
+                radiusMeters={detailLocation.radiusMeters}
+                interactive={false}
+                className="h-48"
+              />
+              <div className="space-y-2">
+                <div className="flex justify-between"><span className="text-muted-foreground">{t('attendance.branchLabel')}</span><span>{detailLocation.branchName}</span></div>
+                <div className="flex justify-between"><span className="text-muted-foreground">{t('attendance.latitude')}</span><span className="font-mono">{detailLocation.latitude}</span></div>
+                <div className="flex justify-between"><span className="text-muted-foreground">{t('attendance.longitude')}</span><span className="font-mono">{detailLocation.longitude}</span></div>
+                <div className="flex justify-between"><span className="text-muted-foreground">{t('attendance.radiusMeters')}</span><span className="font-mono">{detailLocation.radiusMeters}m</span></div>
+                <div className="flex justify-between"><span className="text-muted-foreground">{t('attendance.colIps')}</span><span className="font-mono">{detailLocation.ips.length}</span></div>
+              </div>
             </div>
           )}
         </DialogContent>
