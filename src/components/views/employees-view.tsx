@@ -321,31 +321,20 @@ export function EmployeesView({
     }
   }
 
-  return (
-    <div className="flex flex-col gap-5 p-4 lg:p-6">
-      <Card>
-        <CardHeader className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-          <div className="space-y-1">
-            <CardTitle className="text-base flex items-center gap-2">
-              <Users className="size-4" />
-              {t('employees.cardTitle')}
-            </CardTitle>
-            <CardDescription>{t('employees.cardDesc')}</CardDescription>
-          </div>
-
-          <Dialog
-            open={open}
-            onOpenChange={(v) => {
-              setOpen(v);
-              if (!v) resetForm();
-            }}
-          >
-            <DialogTrigger asChild>
-              <Button size="sm" disabled={!isOnline}>
-                <UserPlus className="size-4 mr-1.5" />
-                {t('employees.addButton')}
-              </Button>
-            </DialogTrigger>
+  const addEmployeeAction = (
+    <Dialog
+      open={open}
+      onOpenChange={(v) => {
+        setOpen(v);
+        if (!v) resetForm();
+      }}
+    >
+      <DialogTrigger asChild>
+        <Button size="sm" className="h-8 text-xs" disabled={!isOnline}>
+          <UserPlus className="size-3.5 mr-1.5" />
+          {t('employees.addButton')}
+        </Button>
+      </DialogTrigger>
             <DialogContent className="sm:max-w-md">
               <DialogHeader className="gap-1 pr-6 text-left">
                 <DialogTitle className="text-base">
@@ -620,7 +609,18 @@ export function EmployeesView({
                 </form>
               )}
             </DialogContent>
-          </Dialog>
+    </Dialog>
+  );
+
+  return (
+    <div className="flex flex-col gap-5 p-4 lg:p-6">
+      <Card>
+        <CardHeader className="space-y-1">
+          <CardTitle className="text-base flex items-center gap-2">
+            <Users className="size-4" />
+            {t('employees.cardTitle')}
+          </CardTitle>
+          <CardDescription>{t('employees.cardDesc')}</CardDescription>
         </CardHeader>
 
         <CardContent>
@@ -629,6 +629,7 @@ export function EmployeesView({
             data={overview.employees}
             getRowId={(row) => row.id}
             onRowClick={(emp) => setDetailEmployee(emp)}
+            actionBar={addEmployeeAction}
             initialColumnVisibility={{ billing: false }}
             searchPlaceholder={t('common.searchEmployeesPlaceholder')}
             emptyMessage={t('overview.emptyEmployees')}

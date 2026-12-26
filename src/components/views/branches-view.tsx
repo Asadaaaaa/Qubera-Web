@@ -164,73 +164,76 @@ export function BranchesView({
     }
   }
 
+  const addBranchAction = (
+    <Dialog open={open} onOpenChange={setOpen}>
+      <DialogTrigger asChild>
+        <Button size="sm" className="h-8 text-xs" disabled={!isOnline}>
+          <Plus className="size-3.5 mr-1.5" />
+          {t('branches.addButton')}
+        </Button>
+      </DialogTrigger>
+      <DialogContent className="sm:max-w-md">
+        <DialogHeader className="gap-1 pr-6 text-left">
+          <DialogTitle className="text-base">{t('branches.dialogTitle')}</DialogTitle>
+          <DialogDescription className="text-xs">
+            {t('branches.dialogDesc', { company: overview.company.name })}
+          </DialogDescription>
+        </DialogHeader>
+        <form onSubmit={handleCreate} className="grid gap-3 pt-1">
+          <div className="grid gap-1">
+            <Label htmlFor="branch-name" className="text-xs">{t('branches.nameLabel')}</Label>
+            <Input
+              id="branch-name"
+              placeholder={t('branches.namePlaceholder')}
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+              className="h-8 text-xs"
+              required
+            />
+          </div>
+          <div className="grid gap-1">
+            <Label htmlFor="branch-code" className="text-xs">{t('branches.codeLabel')}</Label>
+            <Input
+              id="branch-code"
+              placeholder={t('branches.codePlaceholder')}
+              value={code}
+              onChange={(e) => setCode(e.target.value.toUpperCase())}
+              className="h-8 font-mono text-xs"
+              required
+            />
+          </div>
+          <div className="grid gap-1">
+            <Label htmlFor="branch-address" className="text-xs">{t('branches.addressLabel')}</Label>
+            <Input
+              id="branch-address"
+              placeholder={t('branches.addressPlaceholder')}
+              value={address}
+              onChange={(e) => setAddress(e.target.value)}
+              className="h-8 text-xs"
+            />
+          </div>
+          <DialogFooter className="pt-1">
+            <Button type="button" variant="outline" size="sm" onClick={() => setOpen(false)}>
+              {t('common.cancel')}
+            </Button>
+            <Button type="submit" size="sm" disabled={submitting}>
+              {submitting ? t('common.saving') : t('branches.submitButton')}
+            </Button>
+          </DialogFooter>
+        </form>
+      </DialogContent>
+    </Dialog>
+  );
+
   return (
     <div className="flex flex-col gap-5 p-4 lg:p-6">
       <Card>
-        <CardHeader className="flex flex-row items-start justify-between gap-4">
-          <div className="space-y-1">
-            <CardTitle className="text-base flex items-center gap-2">
-              <GitBranch className="size-4" />
-              {t('branches.cardTitle', { count: overview.branches.length })}
-            </CardTitle>
-            <CardDescription>{t('branches.cardDesc')}</CardDescription>
-          </div>
-
-          <Dialog open={open} onOpenChange={setOpen}>
-            <DialogTrigger asChild>
-              <Button size="sm" disabled={!isOnline}>
-                <Plus className="size-4 mr-1.5" />
-                {t('branches.addButton')}
-              </Button>
-            </DialogTrigger>
-            <DialogContent>
-              <DialogHeader>
-                <DialogTitle>{t('branches.dialogTitle')}</DialogTitle>
-                <DialogDescription>
-                  {t('branches.dialogDesc', { company: overview.company.name })}
-                </DialogDescription>
-              </DialogHeader>
-              <form onSubmit={handleCreate} className="grid gap-4 py-2">
-                <div className="grid gap-2">
-                  <Label htmlFor="branch-name">{t('branches.nameLabel')}</Label>
-                  <Input
-                    id="branch-name"
-                    placeholder={t('branches.namePlaceholder')}
-                    value={name}
-                    onChange={(e) => setName(e.target.value)}
-                    required
-                  />
-                </div>
-                <div className="grid gap-2">
-                  <Label htmlFor="branch-code">{t('branches.codeLabel')}</Label>
-                  <Input
-                    id="branch-code"
-                    placeholder={t('branches.codePlaceholder')}
-                    value={code}
-                    onChange={(e) => setCode(e.target.value.toUpperCase())}
-                    required
-                  />
-                </div>
-                <div className="grid gap-2">
-                  <Label htmlFor="branch-address">{t('branches.addressLabel')}</Label>
-                  <Input
-                    id="branch-address"
-                    placeholder={t('branches.addressPlaceholder')}
-                    value={address}
-                    onChange={(e) => setAddress(e.target.value)}
-                  />
-                </div>
-                <DialogFooter>
-                  <Button type="button" variant="outline" onClick={() => setOpen(false)}>
-                    {t('common.cancel')}
-                  </Button>
-                  <Button type="submit" disabled={submitting}>
-                    {submitting ? t('common.saving') : t('branches.submitButton')}
-                  </Button>
-                </DialogFooter>
-              </form>
-            </DialogContent>
-          </Dialog>
+        <CardHeader className="space-y-1">
+          <CardTitle className="text-base flex items-center gap-2">
+            <GitBranch className="size-4" />
+            {t('branches.cardTitle', { count: overview.branches.length })}
+          </CardTitle>
+          <CardDescription>{t('branches.cardDesc')}</CardDescription>
         </CardHeader>
 
         <CardContent>
@@ -239,6 +242,7 @@ export function BranchesView({
             data={overview.branches}
             getRowId={(row) => row.id}
             onRowClick={(branch) => setDetailBranch(branch)}
+            actionBar={addBranchAction}
             searchPlaceholder={t('table.searchPlaceholder')}
             emptyMessage={t('overview.emptyBranches')}
           />

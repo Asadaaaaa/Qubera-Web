@@ -258,6 +258,7 @@ interface DataTableProps<TData extends RowData> {
   columns: Array<DataTableColumnDef<TData>>;
   data: TData[];
   searchPlaceholder?: string;
+  actionBar?: ReactNode;
   showToolbar?: boolean;
   showPagination?: boolean;
   defaultPageSize?: number;
@@ -273,6 +274,7 @@ export function DataTable<TData extends RowData>({
   columns,
   data,
   searchPlaceholder,
+  actionBar,
   showToolbar = true,
   showPagination = true,
   defaultPageSize = 10,
@@ -340,6 +342,12 @@ export function DataTable<TData extends RowData>({
 
   return (
     <div className={cn('space-y-3', className)}>
+      {actionBar && (
+        <div className="flex flex-wrap items-center gap-2">
+          {actionBar}
+        </div>
+      )}
+
       {showToolbar && (
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="relative w-full min-w-0 flex-1 sm:max-w-64">
