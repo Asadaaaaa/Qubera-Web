@@ -40,13 +40,14 @@ const FRAGMENT_SHADER = `
     float x = mix(uv.x, 1.0 - uv.x, uFlip);
     float y = uv.y;
 
-    // Gentle cursor ripple (skipped when pointer is far away)
+    // Gentle cursor ripple (smoothly feathered to 0 at boundary, skipped when far away)
     float dx = uv.x - uMouse.x;
     float dy = uv.y - uMouse.y;
     float distSq = dx * dx + dy * dy;
     float cursorPull = 0.0;
     if (distSq < 0.25) {
-      cursorPull = exp(-distSq * 7.5) * 0.055 * sin(uTime * 0.9 - sqrt(distSq) * 9.0);
+      float falloff = 1.0 - smoothstep(0.02, 0.25, distSq);
+      cursorPull = falloff * exp(-distSq * 6.0) * 0.052 * sin(uTime * 0.9 - sqrt(distSq) * 9.0);
     }
 
     float accum = 0.0;
