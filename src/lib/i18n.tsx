@@ -95,7 +95,7 @@ const en = {
 
   // Sidebar & Navigation Groups
   'nav.groupOrganization': 'Organization',
-  'nav.groupOperations': 'Operations & Billing',
+  'nav.groupOperations': 'Human Resource',
   'nav.groupWorkspace': 'Workspace',
   'nav.companiesHeader': 'Companies (X-Company-Id)',
   'nav.activeBadge': 'Active',
@@ -396,7 +396,7 @@ const id: Record<TranslationKey, string> = {
 
   // Sidebar & Navigation Groups
   'nav.groupOrganization': 'Organisasi',
-  'nav.groupOperations': 'Operasional & Billing',
+  'nav.groupOperations': 'Human Resource',
   'nav.groupWorkspace': 'Workspace',
   'nav.companiesHeader': 'Perusahaan (X-Company-Id)',
   'nav.activeBadge': 'Aktif',
