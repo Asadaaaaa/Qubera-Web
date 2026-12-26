@@ -110,7 +110,33 @@ const en = {
   'nav.announcements': 'Announcements',
   'nav.settings': 'Settings',
   'nav.platformAdmin': 'Platform Admin',
+  'nav.accountSettings': 'Account Settings',
   'nav.logoutClearCache': 'Sign out & clear cache',
+
+  // Notifications popover
+  'notif.ariaLabel': 'Notifications',
+  'notif.title': 'Notifications',
+  'notif.emptyTitle': 'No notifications yet',
+  'notif.emptyDesc': 'Approval requests, leave updates, and announcements will appear here in P1.',
+  'notif.openInbox': 'Open inbox',
+
+  // Account Settings view
+  'account.title': 'Account Settings',
+  'account.desc': 'Manage your profile details, display preferences, and session security.',
+  'account.profileTitle': 'Profile Information',
+  'account.profileDesc': 'Synced from your authenticated Qubera account.',
+  'account.fullName': 'Full Name',
+  'account.username': 'Username',
+  'account.email': 'Email Address',
+  'account.phone': 'Phone Number',
+  'account.platformAccess': 'Platform Admin Access',
+  'account.activeMemberships': 'Company Memberships',
+  'account.prefsTitle': 'Preferences',
+  'account.prefsDesc': 'Saved locally for this browser.',
+  'account.securityTitle': 'Session Security',
+  'account.securityNote': 'Passwords use Argon2id hashing and refresh tokens rotate on every renewal. Signing out clears offline cache.',
+  'account.yes': 'Enabled',
+  'account.no': 'Standard User',
 
   // Section titles (Header / Breadcrumb)
   'title.overview': 'Overview',
@@ -123,6 +149,7 @@ const en = {
   'title.inbox': 'Notification Inbox',
   'title.announcements': 'Announcements',
   'title.settings': 'Company Settings',
+  'title.account': 'Account Settings',
 
   // KPI Section Cards
   'kpi.branches': 'Active Branches',
@@ -370,7 +397,33 @@ const id: Record<TranslationKey, string> = {
   'nav.announcements': 'Pengumuman',
   'nav.settings': 'Pengaturan',
   'nav.platformAdmin': 'Platform Admin',
+  'nav.accountSettings': 'Pengaturan Akun',
   'nav.logoutClearCache': 'Keluar & Hapus Cache',
+
+  // Notifications popover
+  'notif.ariaLabel': 'Notifikasi',
+  'notif.title': 'Notifikasi',
+  'notif.emptyTitle': 'Belum ada notifikasi',
+  'notif.emptyDesc': 'Permintaan approval, update cuti, dan pengumuman akan muncul di sini pada P1.',
+  'notif.openInbox': 'Buka inbox',
+
+  // Account Settings view
+  'account.title': 'Pengaturan Akun',
+  'account.desc': 'Kelola informasi profil, preferensi tampilan, dan keamanan sesi Anda.',
+  'account.profileTitle': 'Informasi Profil',
+  'account.profileDesc': 'Disinkronkan dari akun Qubera Anda yang sedang aktif.',
+  'account.fullName': 'Nama Lengkap',
+  'account.username': 'Username',
+  'account.email': 'Alamat Email',
+  'account.phone': 'Nomor Telepon',
+  'account.platformAccess': 'Akses Admin Platform',
+  'account.activeMemberships': 'Keanggotaan Perusahaan',
+  'account.prefsTitle': 'Preferensi',
+  'account.prefsDesc': 'Disimpan lokal pada browser ini.',
+  'account.securityTitle': 'Keamanan Sesi',
+  'account.securityNote': 'Password di-hash dengan Argon2id dan refresh token dirotasi setiap pembaruan. Logout otomatis menghapus cache offline.',
+  'account.yes': 'Aktif',
+  'account.no': 'Pengguna Standar',
 
   // Section titles (Header / Breadcrumb)
   'title.overview': 'Overview',
@@ -383,6 +436,7 @@ const id: Record<TranslationKey, string> = {
   'title.inbox': 'Inbox Notifikasi',
   'title.announcements': 'Pengumuman',
   'title.settings': 'Pengaturan Perusahaan',
+  'title.account': 'Pengaturan Akun',
 
   // KPI Section Cards
   'kpi.branches': 'Cabang Aktif',

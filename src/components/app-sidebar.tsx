@@ -1,5 +1,5 @@
 import {
-  Bell,
+  BadgeCheck,
   Building2,
   CalendarClock,
   ChevronRight,
@@ -10,9 +10,7 @@ import {
   Languages,
   LayoutDashboard,
   LogOut,
-  Megaphone,
   Moon,
-  Settings,
   ShieldCheck,
   Sun,
   Users,
@@ -65,19 +63,17 @@ export type NavSection =
   | 'billing'
   | 'inbox'
   | 'announcements'
-  | 'settings';
+  | 'settings'
+  | 'account';
 
-export const navSectionGroupKey: Record<NavSection, TranslationKey> = {
+export const navSectionGroupKey: Partial<Record<NavSection, TranslationKey>> = {
   overview: 'nav.groupOrganization',
   branches: 'nav.groupOrganization',
   employees: 'nav.groupOrganization',
   roles: 'nav.groupOrganization',
   attendance: 'nav.groupOperations',
   payroll: 'nav.groupOperations',
-  billing: 'nav.groupOperations',
-  inbox: 'nav.groupWorkspace',
-  announcements: 'nav.groupWorkspace',
-  settings: 'nav.groupWorkspace'
+  billing: 'nav.groupOperations'
 };
 
 interface AppSidebarProps {
@@ -123,17 +119,6 @@ const navGroups: NavGroupConfig[] = [
       { id: 'attendance', labelKey: 'nav.attendance', icon: CalendarClock, badge: 'P1' },
       { id: 'payroll', labelKey: 'nav.payroll', icon: Wallet, badge: 'P2' },
       { id: 'billing', labelKey: 'nav.billing', icon: CreditCard }
-    ]
-  },
-  {
-    key: 'workspace',
-    labelKey: 'nav.groupWorkspace',
-    icon: Settings,
-    defaultOpen: false,
-    items: [
-      { id: 'inbox', labelKey: 'nav.inbox', icon: Bell, badge: 'P1' },
-      { id: 'announcements', labelKey: 'nav.announcements', icon: Megaphone, badge: 'P1' },
-      { id: 'settings', labelKey: 'nav.settings', icon: Settings }
     ]
   }
 ];
@@ -331,6 +316,13 @@ export function AppSidebar({
                 </DropdownMenuLabel>
                 <DropdownMenuSeparator />
                 <DropdownMenuGroup>
+                  <DropdownMenuItem
+                    onClick={() => onSelectSection('account')}
+                    className="cursor-pointer"
+                  >
+                    <BadgeCheck className="size-4" />
+                    <span>{t('nav.accountSettings')}</span>
+                  </DropdownMenuItem>
                   <DropdownMenuItem
                     onClick={() => setLocale(locale === 'en' ? 'id' : 'en')}
                     className="cursor-pointer justify-between"

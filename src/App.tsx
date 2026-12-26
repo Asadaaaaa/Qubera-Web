@@ -5,6 +5,7 @@ import { LoginPage } from '@/components/login-page';
 import { SiteHeader } from '@/components/site-header';
 import { SidebarInset, SidebarProvider } from '@/components/ui/sidebar';
 import { Skeleton } from '@/components/ui/skeleton';
+import { AccountView } from '@/components/views/account-view';
 import { BranchesView } from '@/components/views/branches-view';
 import { EmployeesView } from '@/components/views/employees-view';
 import { OverviewView } from '@/components/views/overview-view';
@@ -126,6 +127,7 @@ export default function App() {
           isOnline={isOnline}
           isRefreshing={loadingOverview}
           onRefresh={() => void refreshOverview()}
+          onSelectSection={setActiveSection}
         />
 
         {!overview ? (
@@ -163,6 +165,8 @@ export default function App() {
             isOnline={isOnline}
             onRefresh={refreshOverview}
           />
+        ) : activeSection === 'account' ? (
+          <AccountView session={session} />
         ) : (
           <RoadmapView section={activeSection} overview={overview} />
         )}
