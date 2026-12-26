@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { toast } from 'sonner';
 import { AppSidebar, type NavSection } from '@/components/app-sidebar';
+import { LandingPage } from '@/components/landing-page';
 import { LoginPage } from '@/components/login-page';
 import { SiteHeader } from '@/components/site-header';
 import { SidebarInset, SidebarProvider } from '@/components/ui/sidebar';
@@ -23,11 +24,12 @@ import {
   type SessionData,
   type TenantOverviewData
 } from '@/lib/api';
-
 import { useI18n } from '@/lib/i18n';
+import { useAppRouter } from '@/lib/router';
 
 export default function App() {
   const { t } = useI18n();
+  const { route, navigate } = useAppRouter();
   const [session, setSession] = useState<SessionData | null>(() => loadSession());
   const [activeSection, setActiveSection] = useState<NavSection>('overview');
   const [overview, setOverview] = useState<TenantOverviewData | null>(null);
@@ -47,9 +49,17 @@ export default function App() {
     };
   }, []);
 
+  // Route guards: /dashboard requires auth, /login redirects to /dashboard if authenticated
+  useEffect(() => {
+    if (route === '/dashboard' && !session) {
+      navigate('/login', true);
+    } else if (route === '/login' && session) {
+      navigate('/dashboard', true);
+    }
+  }, [route, session, navigate]);
+
   const refreshOverview = useCallback(async () => {
-    if (!session?.token || !session.activeCompanyId) {
-      setOverview(null);
+    if (route !== '/dashboard' || !session?.token || !session.activeCompanyId) {
       return;
     }
 
@@ -76,6 +86,7 @@ export default function App() {
         await clearSessionAndOfflineCache();
         setSession(null);
         setOverview(null);
+        navigate('/login', true);
         toast.info(t('common.sessionExpired'));
         return;
       }
@@ -85,17 +96,24 @@ export default function App() {
     } finally {
       setLoadingOverview(false);
     }
-  }, [session, t]);
+  }, [route, session, t, navigate]);
 
   useEffect(() => {
     void refreshOverview();
   }, [refreshOverview]);
+
+  function handleAuthenticated(nextSession: SessionData) {
+    setSession(nextSession);
+    setActiveSection('overview');
+    navigate('/dashboard', true);
+  }
 
   async function handleLogout() {
     const refreshToken = session?.refreshToken;
     setSession(null);
     setOverview(null);
     setActiveSection('overview');
+    navigate('/login', true);
     await apiLogout(refreshToken);
   }
 
@@ -107,8 +125,17 @@ export default function App() {
     toast.success(t('common.companySwitched'));
   }
 
-  if (!session) {
-    return <LoginPage onAuthenticated={setSession} />;
+  if (route === '/') {
+    return <LandingPage isAuthenticated={Boolean(session)} onNavigate={navigate} />;
+  }
+
+  if (route === '/login' || !session) {
+    return (
+      <LoginPage
+        onAuthenticated={handleAuthenticated}
+        onBackHome={() => navigate('/')}
+      />
+    );
   }
 
   return (

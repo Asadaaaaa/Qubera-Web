@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from 'react';
 import {
+  ArrowLeft,
   Building2,
   CheckCircle2,
   Clock,
@@ -21,30 +22,21 @@ import {
 } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import { apiLogin, apiRegisterCompany, type SessionData } from '@/lib/api';
+import { apiLogin, type SessionData } from '@/lib/api';
 import { useI18n } from '@/lib/i18n';
 
 interface LoginPageProps {
   onAuthenticated: (session: SessionData) => void;
+  onBackHome: () => void;
 }
 
-export function LoginPage({ onAuthenticated }: LoginPageProps) {
+export function LoginPage({ onAuthenticated, onBackHome }: LoginPageProps) {
   const { theme, toggleTheme } = useTheme();
   const { t } = useI18n();
-  const [tab, setTab] = useState<'login' | 'register'>('login');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
-
   const [identity, setIdentity] = useState('');
   const [password, setPassword] = useState('');
-
-  const [name, setName] = useState('');
-  const [username, setUsername] = useState('');
-  const [email, setEmail] = useState('');
-  const [phone, setPhone] = useState('');
-  const [regPassword, setRegPassword] = useState('');
-  const [companyName, setCompanyName] = useState('');
 
   const highlights = [
     { icon: Building2, title: t('auth.hl1Title'), description: t('auth.hl1Desc') },
@@ -71,36 +63,15 @@ export function LoginPage({ onAuthenticated }: LoginPageProps) {
     }
   }
 
-  async function handleRegister(e: FormEvent) {
-    e.preventDefault();
-    if (!navigator.onLine) {
-      setError(t('auth.registerOfflineError'));
-      return;
-    }
-    setError(null);
-    setLoading(true);
-    try {
-      const session = await apiRegisterCompany({
-        name,
-        username,
-        email,
-        password: regPassword,
-        phone: phone.trim() || undefined,
-        companyName
-      });
-      onAuthenticated(session);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : t('auth.registerError'));
-    } finally {
-      setLoading(false);
-    }
-  }
-
   return (
     <div className="grid min-h-svh lg:grid-cols-2 bg-background text-foreground">
       <div className="flex flex-col gap-4 p-6 md:p-10">
         <div className="flex items-center justify-between">
-          <div className="flex items-center gap-2.5 font-semibold tracking-tight">
+          <button
+            type="button"
+            onClick={onBackHome}
+            className="flex items-center gap-2.5 font-semibold tracking-tight cursor-pointer"
+          >
             <div className="bg-primary text-primary-foreground flex size-7 items-center justify-center rounded-md text-sm font-bold">
               Q
             </div>
@@ -108,7 +79,7 @@ export function LoginPage({ onAuthenticated }: LoginPageProps) {
             <Badge variant="secondary" className="text-[11px] font-medium">
               {t('common.webErp')}
             </Badge>
-          </div>
+          </button>
 
           <div className="flex items-center gap-2">
             <LanguageSwitcher />
@@ -126,165 +97,67 @@ export function LoginPage({ onAuthenticated }: LoginPageProps) {
         </div>
 
         <div className="flex flex-1 items-center justify-center py-6">
-          <div className="w-full max-w-sm">
-            <Tabs
-              value={tab}
-              onValueChange={(v) => {
-                setTab(v as 'login' | 'register');
-                setError(null);
-              }}
-              className="w-full"
-            >
-              <TabsList className="grid w-full grid-cols-2 mb-4">
-                <TabsTrigger value="login">{t('auth.tabLogin')}</TabsTrigger>
-                <TabsTrigger value="register">{t('auth.tabRegister')}</TabsTrigger>
-              </TabsList>
+          <div className="w-full max-w-sm space-y-4">
+            <Card>
+              <CardHeader className="space-y-1">
+                <CardTitle className="text-xl tracking-tight">{t('auth.loginTitle')}</CardTitle>
+                <CardDescription>{t('auth.loginDesc')}</CardDescription>
+              </CardHeader>
+              <CardContent>
+                <form onSubmit={handleLogin} className="grid gap-4">
+                  <div className="grid gap-2">
+                    <Label htmlFor="login-identity">{t('auth.identityLabel')}</Label>
+                    <Input
+                      id="login-identity"
+                      type="text"
+                      autoComplete="username"
+                      placeholder={t('auth.identityPlaceholder')}
+                      value={identity}
+                      onChange={(e) => setIdentity(e.target.value)}
+                      required
+                    />
+                  </div>
 
-              <TabsContent value="login">
-                <Card>
-                  <CardHeader className="space-y-1">
-                    <CardTitle className="text-xl tracking-tight">
-                      {t('auth.loginTitle')}
-                    </CardTitle>
-                    <CardDescription>{t('auth.loginDesc')}</CardDescription>
-                  </CardHeader>
-                  <CardContent>
-                    <form onSubmit={handleLogin} className="grid gap-4">
-                      <div className="grid gap-2">
-                        <Label htmlFor="login-identity">{t('auth.identityLabel')}</Label>
-                        <Input
-                          id="login-identity"
-                          type="text"
-                          autoComplete="username"
-                          placeholder={t('auth.identityPlaceholder')}
-                          value={identity}
-                          onChange={(e) => setIdentity(e.target.value)}
-                          required
-                        />
-                      </div>
+                  <div className="grid gap-2">
+                    <Label htmlFor="login-password">{t('auth.passwordLabel')}</Label>
+                    <Input
+                      id="login-password"
+                      type="password"
+                      autoComplete="current-password"
+                      placeholder={t('auth.passwordPlaceholder')}
+                      value={password}
+                      onChange={(e) => setPassword(e.target.value)}
+                      required
+                    />
+                  </div>
 
-                      <div className="grid gap-2">
-                        <Label htmlFor="login-password">{t('auth.passwordLabel')}</Label>
-                        <Input
-                          id="login-password"
-                          type="password"
-                          autoComplete="current-password"
-                          placeholder={t('auth.passwordPlaceholder')}
-                          value={password}
-                          onChange={(e) => setPassword(e.target.value)}
-                          required
-                        />
-                      </div>
+                  {error && (
+                    <div className="rounded-md border border-destructive/30 bg-destructive/10 px-3 py-2 text-xs text-destructive">
+                      {error}
+                    </div>
+                  )}
 
-                      {error && (
-                        <div className="rounded-md border border-destructive/30 bg-destructive/10 px-3 py-2 text-xs text-destructive">
-                          {error}
-                        </div>
-                      )}
+                  <Button type="submit" className="w-full" disabled={loading}>
+                    {loading ? t('auth.verifying') : t('auth.signInButton')}
+                  </Button>
+                </form>
+              </CardContent>
+            </Card>
 
-                      <Button type="submit" className="w-full" disabled={loading}>
-                        {loading ? t('auth.verifying') : t('auth.signInButton')}
-                      </Button>
-                    </form>
-                  </CardContent>
-                </Card>
-              </TabsContent>
+            <div className="flex items-center justify-center">
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                className="gap-1.5 text-xs text-muted-foreground"
+                onClick={onBackHome}
+              >
+                <ArrowLeft className="size-3.5" />
+                <span>{t('auth.backHome')}</span>
+              </Button>
+            </div>
 
-              <TabsContent value="register">
-                <Card>
-                  <CardHeader className="space-y-1">
-                    <CardTitle className="text-xl tracking-tight">
-                      {t('auth.registerTitle')}
-                    </CardTitle>
-                    <CardDescription>{t('auth.registerDesc')}</CardDescription>
-                  </CardHeader>
-                  <CardContent>
-                    <form onSubmit={handleRegister} className="grid gap-3">
-                      <div className="grid gap-1.5">
-                        <Label htmlFor="reg-company">{t('auth.companyNameLabel')}</Label>
-                        <Input
-                          id="reg-company"
-                          placeholder={t('auth.companyNamePlaceholder')}
-                          value={companyName}
-                          onChange={(e) => setCompanyName(e.target.value)}
-                          required
-                        />
-                      </div>
-
-                      <div className="grid gap-1.5">
-                        <Label htmlFor="reg-name">{t('auth.ownerNameLabel')}</Label>
-                        <Input
-                          id="reg-name"
-                          placeholder={t('auth.ownerNamePlaceholder')}
-                          value={name}
-                          onChange={(e) => setName(e.target.value)}
-                          required
-                        />
-                      </div>
-
-                      <div className="grid grid-cols-2 gap-3">
-                        <div className="grid gap-1.5">
-                          <Label htmlFor="reg-username">{t('auth.usernameLabel')}</Label>
-                          <Input
-                            id="reg-username"
-                            placeholder={t('auth.usernamePlaceholder')}
-                            value={username}
-                            onChange={(e) => setUsername(e.target.value)}
-                            required
-                          />
-                        </div>
-                        <div className="grid gap-1.5">
-                          <Label htmlFor="reg-phone">{t('auth.phoneLabel')}</Label>
-                          <Input
-                            id="reg-phone"
-                            placeholder={t('auth.phonePlaceholder')}
-                            value={phone}
-                            onChange={(e) => setPhone(e.target.value)}
-                          />
-                        </div>
-                      </div>
-
-                      <div className="grid gap-1.5">
-                        <Label htmlFor="reg-email">{t('auth.workEmailLabel')}</Label>
-                        <Input
-                          id="reg-email"
-                          type="email"
-                          placeholder={t('auth.workEmailPlaceholder')}
-                          value={email}
-                          onChange={(e) => setEmail(e.target.value)}
-                          required
-                        />
-                      </div>
-
-                      <div className="grid gap-1.5">
-                        <Label htmlFor="reg-password">{t('auth.passwordMinLabel')}</Label>
-                        <Input
-                          id="reg-password"
-                          type="password"
-                          minLength={8}
-                          placeholder={t('auth.passwordMinPlaceholder')}
-                          value={regPassword}
-                          onChange={(e) => setRegPassword(e.target.value)}
-                          required
-                        />
-                      </div>
-
-                      {error && (
-                        <div className="rounded-md border border-destructive/30 bg-destructive/10 px-3 py-2 text-xs text-destructive">
-                          {error}
-                        </div>
-                      )}
-
-                      <Button type="submit" className="w-full" disabled={loading}>
-                        {loading ? t('auth.registering') : t('auth.registerButton')}
-                      </Button>
-                    </form>
-                  </CardContent>
-                </Card>
-              </TabsContent>
-            </Tabs>
-
-            <p className="mt-6 text-center text-xs text-muted-foreground">
+            <p className="text-center text-xs text-muted-foreground">
               {t('auth.offlineNotice')}
             </p>
           </div>
