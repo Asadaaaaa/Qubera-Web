@@ -77,7 +77,7 @@ export function DashboardMockup({ compact = false, className = '' }: DashboardMo
               <QuberaLogo inverted className="size-full" />
             </div>
             <div className="min-w-0 flex-1 leading-tight">
-              <p className="truncate text-[11px] font-semibold">PT Qubera Nusantara</p>
+              <p className="truncate text-[11px] font-semibold">Qubera Demo</p>
               <p className="truncate text-[9px] text-muted-foreground">Trial · Owner</p>
             </div>
             <ChevronsUpDown className="size-3 shrink-0 text-muted-foreground" />
@@ -139,11 +139,11 @@ export function DashboardMockup({ compact = false, className = '' }: DashboardMo
           {/* NavUser footer */}
           <div className="flex items-center gap-2 border-t border-sidebar-border/60 px-3 py-2.5">
             <div className="flex size-6 shrink-0 items-center justify-center rounded-md bg-secondary text-[9px] font-medium">
-              MA
+              JD
             </div>
             <div className="min-w-0 flex-1 leading-tight">
-              <p className="truncate text-[10.5px] font-medium">Mikail Asada</p>
-              <p className="truncate text-[9px] text-muted-foreground">mika@qubera.id</p>
+              <p className="truncate text-[10.5px] font-medium">John Doe</p>
+              <p className="truncate text-[9px] text-muted-foreground">john.doe@qubera.demo</p>
             </div>
             <ChevronsUpDown className="size-3 shrink-0 text-muted-foreground" />
           </div>
@@ -157,7 +157,7 @@ export function DashboardMockup({ compact = false, className = '' }: DashboardMo
             <span className="h-3.5 w-px bg-border shrink-0" />
             <div className="flex items-center gap-1.5 text-[11px] min-w-0 truncate">
               <span className="hidden sm:inline text-muted-foreground truncate">
-                PT Qubera Nusantara
+                Qubera Demo
               </span>
               <span className="hidden sm:inline text-muted-foreground">›</span>
               <span className="hidden lg:inline text-muted-foreground">
@@ -307,7 +307,7 @@ export function DashboardMockup({ compact = false, className = '' }: DashboardMo
                   </div>
                   <div className="grid grid-cols-[64px_1fr_1fr_58px_60px] gap-2 items-center border-b border-border px-3 py-2">
                     <span className="font-mono text-[9.5px]">EMP-0001</span>
-                    <span className="font-medium truncate">Mikail Asada</span>
+                    <span className="font-medium truncate">John Doe</span>
                     <span className="hidden sm:block text-muted-foreground truncate">HQ</span>
                     <span className="inline-flex w-fit rounded bg-secondary px-1.5 py-0.5 text-[9px]">
                       owner
