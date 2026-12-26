@@ -28,34 +28,76 @@ export interface SessionData {
   companies: CompanyMembership[];
 }
 
+export interface BranchItem {
+  id: string;
+  name: string;
+  code: string;
+  address: string | null;
+  timezone: string;
+  isHeadquarters: boolean;
+  isActive: boolean;
+  createdAt: string;
+}
+
+export interface EmployeeItem {
+  id: string;
+  userId: string;
+  name: string;
+  username: string;
+  email: string;
+  phone: string | null;
+  employeeCode: string;
+  employmentStatus: string;
+  countsForBilling: boolean;
+  joinedAt: string;
+  roles: string[];
+  branches: Array<{
+    branchId: string;
+    branchName: string;
+    branchCode: string;
+    isPrimary: boolean;
+  }>;
+}
+
+export interface InvitationItem {
+  id: string;
+  email: string;
+  roleSlug: string;
+  status: string;
+  expiresAt: string;
+  acceptedAt: string | null;
+  createdAt: string;
+}
+
+export interface RoleItem {
+  id: string;
+  slug: string;
+  name: string;
+  description: string | null;
+  isSystem: boolean;
+  permissions: string[];
+}
+
+export interface PermissionCatalogItem {
+  id: string;
+  key: string;
+  module: string;
+  description: string;
+}
+
 export interface TenantOverviewData {
   company: {
     id: string;
     name: string;
     slug: string;
     subscriptionStatus: string;
+    trialEndsAt: string | null;
   };
-  branches: Array<{
-    id: string;
-    name: string;
-    code: string;
-    timezone: string;
-    isHeadquarters: boolean;
-  }>;
-  employees: Array<{
-    id: string;
-    name: string;
-    username: string;
-    email: string;
-    employeeCode: string;
-    roles: string[];
-  }>;
-  roles: Array<{
-    id: string;
-    slug: string;
-    name: string;
-    permissions: string[];
-  }>;
+  branches: BranchItem[];
+  employees: EmployeeItem[];
+  invitations: InvitationItem[];
+  roles: RoleItem[];
+  permissionCatalog: PermissionCatalogItem[];
 }
 
 export function loadSession(): SessionData | null {
@@ -89,6 +131,14 @@ export async function clearSessionAndOfflineCache(): Promise<void> {
   }
 }
 
+function tenantHeaders(token: string, companyId: string, json = false): HeadersInit {
+  return {
+    Authorization: `Bearer ${token}`,
+    'X-Company-Id': companyId,
+    ...(json ? { 'Content-Type': 'application/json' } : {})
+  };
+}
+
 export async function apiLogin(identity: string, password: string): Promise<SessionData> {
   const res = await fetch(`${API_BASE_URL}/auth/login`, {
     method: 'POST',
@@ -117,6 +167,7 @@ export async function apiRegisterCompany(payload: {
   username: string;
   email: string;
   password: string;
+  phone?: string;
   companyName: string;
 }): Promise<SessionData> {
   const regRes = await fetch(`${API_BASE_URL}/auth/register`, {
@@ -137,20 +188,19 @@ export async function apiFetchTenantOverview(
   token: string,
   companyId: string
 ): Promise<TenantOverviewData> {
-  const headers = {
-    Authorization: `Bearer ${token}`,
-    'X-Company-Id': companyId
-  };
+  const headers = tenantHeaders(token, companyId);
 
-  const [compRes, empRes, roleRes] = await Promise.all([
+  const [compRes, empRes, invRes, roleRes] = await Promise.all([
     fetch(`${API_BASE_URL}/company`, { headers }),
     fetch(`${API_BASE_URL}/employees`, { headers }),
+    fetch(`${API_BASE_URL}/employees/invitations`, { headers }),
     fetch(`${API_BASE_URL}/roles`, { headers })
   ]);
 
-  const [compJson, empJson, roleJson] = await Promise.all([
+  const [compJson, empJson, invJson, roleJson] = await Promise.all([
     compRes.json(),
     empRes.json(),
+    invRes.json(),
     roleRes.json()
   ]);
 
@@ -158,31 +208,80 @@ export async function apiFetchTenantOverview(
     throw new Error(compJson?.message ?? 'Gagal memuat data perusahaan');
   }
 
-  return {
+  const data: TenantOverviewData = {
     company: compJson.data.company,
     branches: compJson.data.branches ?? [],
     employees: empRes.ok ? (empJson.data ?? []) : [],
-    roles: roleRes.ok ? (roleJson.data?.roles ?? []) : []
+    invitations: invRes.ok ? (invJson.data ?? []) : [],
+    roles: roleRes.ok ? (roleJson.data?.roles ?? []) : [],
+    permissionCatalog: roleRes.ok ? (roleJson.data?.permissionCatalog ?? []) : []
   };
+
+  // Persist read-only snapshot for offline viewing (wiped on logout)
+  try {
+    localStorage.setItem(`${OFFLINE_CACHE_PREFIX}overview.${companyId}`, JSON.stringify(data));
+  } catch {
+    // Ignore quota errors
+  }
+
+  return data;
+}
+
+export function loadCachedTenantOverview(companyId: string): TenantOverviewData | null {
+  try {
+    const raw = localStorage.getItem(`${OFFLINE_CACHE_PREFIX}overview.${companyId}`);
+    return raw ? (JSON.parse(raw) as TenantOverviewData) : null;
+  } catch {
+    return null;
+  }
 }
 
 export async function apiCreateBranch(
   token: string,
   companyId: string,
-  payload: { name: string; code: string }
+  payload: { name: string; code: string; address?: string }
 ): Promise<void> {
   const res = await fetch(`${API_BASE_URL}/company/branches`, {
     method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      Authorization: `Bearer ${token}`,
-      'X-Company-Id': companyId
-    },
+    headers: tenantHeaders(token, companyId, true),
     body: JSON.stringify(payload)
   });
   const json = await res.json();
   if (!res.ok) {
     throw new Error(json?.message ?? 'Gagal menambah cabang');
+  }
+}
+
+export async function apiCreateInvitation(
+  token: string,
+  companyId: string,
+  payload: { email: string; roleSlug: string; branchId?: string }
+): Promise<{ invitationToken: string; email: string; roleSlug: string }> {
+  const res = await fetch(`${API_BASE_URL}/employees/invitations`, {
+    method: 'POST',
+    headers: tenantHeaders(token, companyId, true),
+    body: JSON.stringify(payload)
+  });
+  const json = await res.json();
+  if (!res.ok) {
+    throw new Error(json?.message ?? 'Gagal membuat undangan pegawai');
+  }
+  return json.data;
+}
+
+export async function apiCreateRole(
+  token: string,
+  companyId: string,
+  payload: { slug: string; name: string; description?: string; permissionKeys: string[] }
+): Promise<void> {
+  const res = await fetch(`${API_BASE_URL}/roles`, {
+    method: 'POST',
+    headers: tenantHeaders(token, companyId, true),
+    body: JSON.stringify(payload)
+  });
+  const json = await res.json();
+  if (!res.ok) {
+    throw new Error(json?.message ?? 'Gagal membuat role baru');
   }
 }
 
@@ -198,4 +297,12 @@ export async function apiLogout(refreshToken?: string): Promise<void> {
   } finally {
     await clearSessionAndOfflineCache();
   }
+}
+
+export function formatIdr(amount: number): string {
+  return new Intl.NumberFormat('id-ID', {
+    style: 'currency',
+    currency: 'IDR',
+    maximumFractionDigits: 0
+  }).format(amount);
 }
