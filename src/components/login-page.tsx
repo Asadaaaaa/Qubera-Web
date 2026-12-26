@@ -10,6 +10,7 @@ import {
   Wallet
 } from 'lucide-react';
 import { LanguageSwitcher } from '@/components/language-switcher';
+import { QuberaLogo } from '@/components/qubera-logo';
 import { useTheme } from '@/components/ThemeProvider';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -72,8 +73,8 @@ export function LoginPage({ onAuthenticated, onBackHome }: LoginPageProps) {
             onClick={onBackHome}
             className="flex items-center gap-2.5 font-semibold tracking-tight cursor-pointer"
           >
-            <div className="bg-primary text-primary-foreground flex size-7 items-center justify-center rounded-md text-sm font-bold">
-              Q
+            <div className="bg-primary flex size-7 items-center justify-center rounded-md p-1">
+              <QuberaLogo inverted className="size-full" />
             </div>
             <span>{t('common.appName')}</span>
             <Badge variant="secondary" className="text-[11px] font-medium">

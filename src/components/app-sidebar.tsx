@@ -15,6 +15,7 @@ import {
   Users,
   Wallet
 } from 'lucide-react';
+import { QuberaLogo } from '@/components/qubera-logo';
 import { useTheme } from '@/components/ThemeProvider';
 import { Avatar, AvatarFallback } from '@/components/ui/avatar';
 import { Badge } from '@/components/ui/badge';
@@ -156,8 +157,8 @@ export function AppSidebar({
                   size="lg"
                   className="data-[state=open]:bg-sidebar-accent data-[state=open]:text-sidebar-accent-foreground"
                 >
-                  <div className="bg-sidebar-primary text-sidebar-primary-foreground flex aspect-square size-8 items-center justify-center rounded-lg font-bold text-sm">
-                    Q
+                  <div className="bg-sidebar-primary flex aspect-square size-8 items-center justify-center rounded-lg p-1.5">
+                    <QuberaLogo inverted className="size-full" />
                   </div>
                   <div className="grid flex-1 text-left text-sm leading-tight">
                     <span className="truncate font-medium">

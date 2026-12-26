@@ -132,14 +132,31 @@
   font-weight: 400;
 }
 
-@keyframes qubera-float {
-  0%,
-  100% {
-    transform: translateY(0px);
-  }
-  50% {
-    transform: translateY(-8px);
-  }
+html.lenis,
+html.lenis body {
+  height: auto;
+}
+
+.lenis.lenis-smooth {
+  scroll-behavior: auto !important;
+}
+
+.lenis.lenis-smooth [data-lenis-prevent] {
+  overscroll-behavior: contain;
+}
+
+.reveal-section {
+  opacity: 0;
+  transform: translate3d(0, 32px, 0) scale(0.985);
+  transition:
+    opacity 0.75s cubic-bezier(0.22, 1, 0.36, 1),
+    transform 0.75s cubic-bezier(0.22, 1, 0.36, 1);
+  will-change: opacity, transform;
+}
+
+.reveal-section.is-visible {
+  opacity: 1;
+  transform: translate3d(0, 0, 0) scale(1);
 }
 
 @keyframes qubera-wave-drift {
@@ -148,21 +165,21 @@
     transform: translate3d(0, 0, 0) scale(1);
   }
   50% {
-    transform: translate3d(-12px, 8px, 0) scale(1.03);
+    transform: translate3d(-10px, 6px, 0) scale(1.02);
   }
 }
 
-.animate-qubera-float {
-  animation: qubera-float 7s ease-in-out infinite;
-}
-
 .animate-qubera-wave {
-  animation: qubera-wave-drift 14s ease-in-out infinite;
+  animation: qubera-wave-drift 16s ease-in-out infinite;
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .animate-qubera-float,
   .animate-qubera-wave {
     animation: none;
+  }
+  .reveal-section {
+    opacity: 1;
+    transform: none;
+    transition: none;
   }
 }
