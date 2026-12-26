@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react';
+import { Fragment, useState, type KeyboardEvent, type MouseEvent, type ReactNode } from 'react';
 import {
   columnFilteringFeature,
   columnVisibilityFeature,
@@ -32,6 +32,7 @@ import {
   ChevronRight,
   ChevronsLeft,
   ChevronsRight,
+  MoreHorizontal,
   Search,
   SlidersHorizontal
 } from 'lucide-react';
@@ -40,6 +41,7 @@ import {
   DropdownMenu,
   DropdownMenuCheckboxItem,
   DropdownMenuContent,
+  DropdownMenuItem,
   DropdownMenuLabel,
   DropdownMenuSeparator,
   DropdownMenuTrigger
@@ -137,6 +139,121 @@ export function DataTableColumnHeader<TData extends RowData>({
   );
 }
 
+export interface DataTableRowAction {
+  id: string;
+  label: string;
+  icon: ReactNode;
+  onSelect: () => void;
+  disabled?: boolean;
+  title?: string;
+  destructive?: boolean;
+  separatorBefore?: boolean;
+}
+
+interface DataTableRowActionsProps {
+  actions: DataTableRowAction[];
+  menuLabel?: string;
+}
+
+/**
+ * Standard Qubera row-action renderer:
+ * - 1 action  -> single inline icon button
+ * - >1 action -> 3-dots (MoreHorizontal) DropdownMenu
+ * Always stops event propagation so clicking actions never triggers `onRowClick`.
+ */
+export function DataTableRowActions({ actions, menuLabel }: DataTableRowActionsProps) {
+  const { t } = useI18n();
+  if (actions.length === 0) return null;
+
+  if (actions.length === 1) {
+    const action = actions[0]!;
+    return (
+      <div
+        className="flex items-center justify-end"
+        data-stop-row-click="true"
+        onClick={(e) => e.stopPropagation()}
+      >
+        <Button
+          type="button"
+          variant="ghost"
+          size="icon"
+          className={cn(
+            'size-8',
+            action.destructive &&
+              'text-muted-foreground hover:bg-destructive/10 hover:text-destructive'
+          )}
+          disabled={action.disabled}
+          onClick={action.onSelect}
+          aria-label={action.title ?? action.label}
+          title={action.title ?? action.label}
+        >
+          {action.icon}
+        </Button>
+      </div>
+    );
+  }
+
+  return (
+    <div
+      className="flex items-center justify-end"
+      data-stop-row-click="true"
+      onClick={(e) => e.stopPropagation()}
+    >
+      <DropdownMenu>
+        <DropdownMenuTrigger asChild>
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon"
+            className="size-8"
+            aria-label={menuLabel ?? t('table.openActions')}
+            title={menuLabel ?? t('table.openActions')}
+          >
+            <MoreHorizontal className="size-4" />
+          </Button>
+        </DropdownMenuTrigger>
+        <DropdownMenuContent
+          align="end"
+          className="w-44"
+          onClick={(e) => e.stopPropagation()}
+        >
+          {actions.map((action) => (
+            <Fragment key={action.id}>
+              {action.separatorBefore && <DropdownMenuSeparator />}
+              <DropdownMenuItem
+                disabled={action.disabled}
+                title={action.title}
+                onSelect={() => {
+                  if (!action.disabled) action.onSelect();
+                }}
+                className={cn(
+                  'cursor-pointer gap-2 text-xs',
+                  action.destructive &&
+                    'text-destructive focus:bg-destructive/10 focus:text-destructive'
+                )}
+              >
+                <span className="flex size-3.5 shrink-0 items-center justify-center">
+                  {action.icon}
+                </span>
+                <span className="truncate">{action.label}</span>
+              </DropdownMenuItem>
+            </Fragment>
+          ))}
+        </DropdownMenuContent>
+      </DropdownMenu>
+    </div>
+  );
+}
+
+function isInteractiveClickTarget(target: EventTarget | null): boolean {
+  if (!(target instanceof HTMLElement)) return false;
+  return Boolean(
+    target.closest(
+      'button, a, input, select, textarea, [role="menuitem"], [role="checkbox"], [data-slot="dropdown-menu-content"], [data-stop-row-click="true"]'
+    )
+  );
+}
+
 interface DataTableProps<TData extends RowData> {
   columns: Array<DataTableColumnDef<TData>>;
   data: TData[];
@@ -147,6 +264,7 @@ interface DataTableProps<TData extends RowData> {
   pageSizeOptions?: number[];
   emptyMessage?: ReactNode;
   getRowId?: (row: TData, index: number) => string;
+  onRowClick?: (row: TData) => void;
   className?: string;
 }
 
@@ -160,6 +278,7 @@ export function DataTable<TData extends RowData>({
   pageSizeOptions = [5, 10, 20, 50],
   emptyMessage,
   getRowId,
+  onRowClick,
   className
 }: DataTableProps<TData>) {
   const { t } = useI18n();
@@ -201,6 +320,19 @@ export function DataTable<TData extends RowData>({
   const pageCount = Math.max(1, table.getPageCount());
   const currentPage = table.state.pagination.pageIndex + 1;
   const currentPageSize = table.state.pagination.pageSize;
+
+  function handleRowClick(e: MouseEvent<HTMLTableRowElement>, rowData: TData) {
+    if (!onRowClick || isInteractiveClickTarget(e.target)) return;
+    onRowClick(rowData);
+  }
+
+  function handleRowKeyDown(e: KeyboardEvent<HTMLTableRowElement>, rowData: TData) {
+    if (!onRowClick || isInteractiveClickTarget(e.target)) return;
+    if (e.key === 'Enter' || e.key === ' ') {
+      e.preventDefault();
+      onRowClick(rowData);
+    }
+  }
 
   return (
     <div className={cn('space-y-3', className)}>
@@ -267,7 +399,16 @@ export function DataTable<TData extends RowData>({
           <TableBody>
             {rows.length > 0 ? (
               rows.map((row) => (
-                <TableRow key={row.id}>
+                <TableRow
+                  key={row.id}
+                  tabIndex={onRowClick ? 0 : undefined}
+                  onClick={onRowClick ? (e) => handleRowClick(e, row.original) : undefined}
+                  onKeyDown={onRowClick ? (e) => handleRowKeyDown(e, row.original) : undefined}
+                  className={cn(
+                    onRowClick &&
+                      'cursor-pointer transition-colors hover:bg-muted/60 focus-visible:bg-muted/60 focus-visible:outline-none'
+                  )}
+                >
                   {row.getVisibleCells().map((cell) => (
                     <TableCell
                       key={cell.id}

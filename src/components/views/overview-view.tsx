@@ -1,5 +1,7 @@
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
+import { Eye } from 'lucide-react';
 import { AttendanceChart } from '@/components/attendance-chart';
+import { BranchDetailDialog, EmployeeDetailDialog, getInitials } from '@/components/entity-detail-dialogs';
 import { SectionCards } from '@/components/section-cards';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Badge } from '@/components/ui/badge';
@@ -8,6 +10,7 @@ import {
   createDataTableColumnHelper,
   DataTable,
   DataTableColumnHeader,
+  DataTableRowActions,
   type DataTableColumnDef
 } from '@/components/ui/data-table';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
@@ -23,6 +26,18 @@ const branchCol = createDataTableColumnHelper<BranchItem>();
 
 export function OverviewView({ overview }: OverviewViewProps) {
   const { t } = useI18n();
+  const [detailEmployee, setDetailEmployee] = useState<EmployeeItem | null>(null);
+  const [detailBranch, setDetailBranch] = useState<BranchItem | null>(null);
+
+  const assignedCountByBranch = useMemo(() => {
+    const counts = new Map<string, number>();
+    for (const emp of overview.employees) {
+      for (const b of emp.branches) {
+        counts.set(b.branchId, (counts.get(b.branchId) ?? 0) + 1);
+      }
+    }
+    return counts;
+  }, [overview.employees]);
 
   const employeeColumns = useMemo<Array<DataTableColumnDef<EmployeeItem>>>(
     () => [
@@ -40,26 +55,19 @@ export function OverviewView({ overview }: OverviewViewProps) {
         header: ({ column }) => (
           <DataTableColumnHeader column={column} title={t('overview.colName')} />
         ),
-        cell: ({ row }) => {
-          const initials =
-            row.original.name
-              .trim()
-              .split(/\s+/)
-              .slice(0, 2)
-              .map((p) => p[0]?.toUpperCase() ?? '')
-              .join('') || 'U';
-          return (
+        cell: ({ row }) => (
             <div className="flex items-center gap-2">
               <Avatar className="size-6 shrink-0">
                 {row.original.photoUrl && (
                   <AvatarImage src={row.original.photoUrl} alt={row.original.name} />
                 )}
-                <AvatarFallback className="text-[10px] font-medium">{initials}</AvatarFallback>
+                <AvatarFallback className="text-[10px] font-medium">
+                  {getInitials(row.original.name)}
+                </AvatarFallback>
               </Avatar>
               <span className="truncate">{row.original.name}</span>
             </div>
-          );
-        }
+          )
       }),
       employeeCol.accessor(
         (row) => (row.email ? `@${row.username} · ${row.email}` : `@${row.username}`),
@@ -106,6 +114,28 @@ export function OverviewView({ overview }: OverviewViewProps) {
           <Badge variant="outline" className="capitalize text-[11px]">
             {info.getValue()}
           </Badge>
+        )
+      }),
+      employeeCol.display({
+        id: 'actions',
+        enableHiding: false,
+        meta: {
+          label: t('employees.colActions'),
+          headerClassName: 'text-right w-[72px]',
+          className: 'text-right'
+        },
+        header: () => <span>{t('employees.colActions')}</span>,
+        cell: ({ row }) => (
+          <DataTableRowActions
+            actions={[
+              {
+                id: 'view',
+                label: t('employees.viewDetails'),
+                icon: <Eye className="size-3.5" />,
+                onSelect: () => setDetailEmployee(row.original)
+              }
+            ]}
+          />
         )
       })
     ],
@@ -160,6 +190,28 @@ export function OverviewView({ overview }: OverviewViewProps) {
             {row.original.isHeadquarters ? t('common.hq') : t('common.branch')}
           </Badge>
         )
+      }),
+      branchCol.display({
+        id: 'actions',
+        enableHiding: false,
+        meta: {
+          label: t('employees.colActions'),
+          headerClassName: 'text-right w-[72px]',
+          className: 'text-right'
+        },
+        header: () => <span>{t('employees.colActions')}</span>,
+        cell: ({ row }) => (
+          <DataTableRowActions
+            actions={[
+              {
+                id: 'view',
+                label: t('employees.viewDetails'),
+                icon: <Eye className="size-3.5" />,
+                onSelect: () => setDetailBranch(row.original)
+              }
+            ]}
+          />
+        )
       })
     ],
     [t]
@@ -194,6 +246,7 @@ export function OverviewView({ overview }: OverviewViewProps) {
                   columns={employeeColumns}
                   data={overview.employees}
                   getRowId={(row) => row.id}
+                  onRowClick={(emp) => setDetailEmployee(emp)}
                   searchPlaceholder={t('common.searchEmployeesPlaceholder')}
                   emptyMessage={t('overview.emptyEmployees')}
                 />
@@ -204,6 +257,7 @@ export function OverviewView({ overview }: OverviewViewProps) {
                   columns={branchColumns}
                   data={overview.branches}
                   getRowId={(row) => row.id}
+                  onRowClick={(branch) => setDetailBranch(branch)}
                   searchPlaceholder={t('table.searchPlaceholder')}
                   emptyMessage={t('overview.emptyBranches')}
                 />
@@ -212,6 +266,19 @@ export function OverviewView({ overview }: OverviewViewProps) {
           </CardContent>
         </Card>
       </div>
+
+      <EmployeeDetailDialog
+        employee={detailEmployee}
+        onClose={() => setDetailEmployee(null)}
+      />
+
+      <BranchDetailDialog
+        branch={detailBranch}
+        assignedEmployeeCount={
+          detailBranch ? (assignedCountByBranch.get(detailBranch.id) ?? 0) : 0
+        }
+        onClose={() => setDetailBranch(null)}
+      />
     </div>
   );
 }

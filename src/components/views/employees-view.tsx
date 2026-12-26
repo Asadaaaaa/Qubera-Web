@@ -1,6 +1,7 @@
 import { useMemo, useRef, useState, type ChangeEvent, type FormEvent } from 'react';
 import { Copy, Eye, Trash2, Upload, UserPlus, Users } from 'lucide-react';
 import { toast } from 'sonner';
+import { EmployeeDetailDialog, getInitials } from '@/components/entity-detail-dialogs';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -9,6 +10,7 @@ import {
   createDataTableColumnHelper,
   DataTable,
   DataTableColumnHeader,
+  DataTableRowActions,
   type DataTableColumnDef
 } from '@/components/ui/data-table';
 import {
@@ -48,15 +50,6 @@ interface EmployeesViewProps {
 
 const employeeCol = createDataTableColumnHelper<EmployeeItem>();
 
-function getInitials(name: string): string {
-  return name
-    .trim()
-    .split(/\s+/)
-    .slice(0, 2)
-    .map((p) => p[0]?.toUpperCase() ?? '')
-    .join('') || 'U';
-}
-
 function sanitizePrefix(value: string): string {
   return value.toLowerCase().replace(/[^a-z0-9._-]/g, '');
 }
@@ -94,7 +87,7 @@ export function EmployeesView({
   isOnline,
   onRefresh
 }: EmployeesViewProps) {
-  const { locale, t } = useI18n();
+  const { t } = useI18n();
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   const [open, setOpen] = useState(false);
@@ -215,7 +208,7 @@ export function EmployeesView({
         enableHiding: false,
         meta: {
           label: t('employees.colActions'),
-          headerClassName: 'text-right w-[92px]',
+          headerClassName: 'text-right w-[72px]',
           className: 'text-right'
         },
         header: () => <span>{t('employees.colActions')}</span>,
@@ -223,33 +216,26 @@ export function EmployeesView({
           const emp = row.original;
           const isSelf = emp.userId === currentUserId;
           return (
-            <div className="flex items-center justify-end gap-1">
-              <Button
-                type="button"
-                variant="ghost"
-                size="icon"
-                className="size-8"
-                onClick={() => setDetailEmployee(emp)}
-                aria-label={t('employees.viewDetails')}
-                title={t('employees.viewDetails')}
-              >
-                <Eye className="size-3.5" />
-              </Button>
-              <Button
-                type="button"
-                variant="ghost"
-                size="icon"
-                className="size-8 text-muted-foreground hover:text-destructive hover:bg-destructive/10"
-                disabled={!isOnline || isSelf}
-                onClick={() => setDeleteTarget(emp)}
-                aria-label={
-                  isSelf ? t('employees.cannotDeleteSelf') : t('employees.deleteAction')
+            <DataTableRowActions
+              actions={[
+                {
+                  id: 'view',
+                  label: t('employees.viewDetails'),
+                  icon: <Eye className="size-3.5" />,
+                  onSelect: () => setDetailEmployee(emp)
+                },
+                {
+                  id: 'delete',
+                  label: t('employees.deleteAction'),
+                  icon: <Trash2 className="size-3.5" />,
+                  disabled: !isOnline || isSelf,
+                  title: isSelf ? t('employees.cannotDeleteSelf') : t('employees.deleteAction'),
+                  destructive: true,
+                  separatorBefore: true,
+                  onSelect: () => setDeleteTarget(emp)
                 }
-                title={isSelf ? t('employees.cannotDeleteSelf') : t('employees.deleteAction')}
-              >
-                <Trash2 className="size-3.5" />
-              </Button>
-            </div>
+              ]}
+            />
           );
         }
       })
@@ -642,151 +628,20 @@ export function EmployeesView({
             columns={employeeColumns}
             data={overview.employees}
             getRowId={(row) => row.id}
+            onRowClick={(emp) => setDetailEmployee(emp)}
             searchPlaceholder={t('common.searchEmployeesPlaceholder')}
             emptyMessage={t('overview.emptyEmployees')}
           />
         </CardContent>
       </Card>
 
-      {/* Employee Details Modal (compact & mobile-scrollable) */}
-      <Dialog
-        open={Boolean(detailEmployee)}
-        onOpenChange={(v) => {
-          if (!v) setDetailEmployee(null);
-        }}
-      >
-        <DialogContent className="sm:max-w-md">
-          {detailEmployee && (
-            <>
-              <DialogHeader className="gap-1 pr-6 text-left">
-                <DialogTitle className="text-base">{t('employees.detailTitle')}</DialogTitle>
-                <DialogDescription className="text-xs">
-                  {t('employees.detailDesc', { name: detailEmployee.name })}
-                </DialogDescription>
-              </DialogHeader>
-
-              <div className="space-y-3 pt-1">
-                <div className="flex items-center gap-3 rounded-lg border border-border bg-muted/40 p-3">
-                  <Avatar className="size-12 shrink-0 border border-border">
-                    {detailEmployee.photoUrl && (
-                      <AvatarImage src={detailEmployee.photoUrl} alt={detailEmployee.name} />
-                    )}
-                    <AvatarFallback className="text-sm font-medium">
-                      {getInitials(detailEmployee.name)}
-                    </AvatarFallback>
-                  </Avatar>
-                  <div className="min-w-0 flex-1">
-                    <p className="truncate text-sm font-semibold">{detailEmployee.name}</p>
-                    <p className="font-mono text-xs text-muted-foreground">
-                      {detailEmployee.employeeCode}
-                    </p>
-                  </div>
-                  <Badge variant="outline" className="shrink-0 capitalize text-[11px]">
-                    {detailEmployee.employmentStatus}
-                  </Badge>
-                </div>
-
-                <div className="grid gap-2 sm:grid-cols-2 text-xs">
-                  <div className="rounded-md border border-border p-2.5 sm:col-span-2 flex items-center justify-between gap-2">
-                    <div className="min-w-0">
-                      <p className="text-[11px] text-muted-foreground">
-                        {t('employees.createdUsername')}
-                      </p>
-                      <p className="truncate font-mono font-medium mt-0.5">
-                        @{detailEmployee.username}
-                      </p>
-                    </div>
-                    <Button
-                      type="button"
-                      variant="outline"
-                      size="icon"
-                      className="size-7 shrink-0"
-                      onClick={() => copyValue(detailEmployee.username, 'employees.copiedUsername')}
-                      aria-label={t('employees.createdUsername')}
-                    >
-                      <Copy className="size-3.5" />
-                    </Button>
-                  </div>
-
-                  <div className="rounded-md border border-border p-2.5 min-w-0">
-                    <p className="text-[11px] text-muted-foreground">{t('common.email')}</p>
-                    <p className="truncate font-medium mt-0.5">
-                      {detailEmployee.email ?? t('employees.detailNotSet')}
-                    </p>
-                  </div>
-
-                  <div className="rounded-md border border-border p-2.5 min-w-0">
-                    <p className="text-[11px] text-muted-foreground">{t('common.phone')}</p>
-                    <p className="truncate font-medium mt-0.5">
-                      {detailEmployee.phone ?? t('employees.detailNotSet')}
-                    </p>
-                  </div>
-
-                  <div className="rounded-md border border-border p-2.5">
-                    <p className="text-[11px] text-muted-foreground">{t('common.billing')}</p>
-                    <p className="font-medium mt-0.5">
-                      {detailEmployee.countsForBilling
-                        ? t('employees.seatCounted')
-                        : t('employees.seatExcluded')}
-                    </p>
-                  </div>
-
-                  <div className="rounded-md border border-border p-2.5">
-                    <p className="text-[11px] text-muted-foreground">
-                      {t('employees.detailJoined')}
-                    </p>
-                    <p className="font-medium mt-0.5">
-                      {new Date(detailEmployee.joinedAt).toLocaleDateString(
-                        locale === 'id' ? 'id-ID' : 'en-US',
-                        { day: '2-digit', month: 'short', year: 'numeric' }
-                      )}
-                    </p>
-                  </div>
-
-                  <div className="rounded-md border border-border p-2.5 sm:col-span-2">
-                    <p className="text-[11px] text-muted-foreground">{t('common.roles')}</p>
-                    <div className="mt-1.5 flex flex-wrap gap-1.5">
-                      {detailEmployee.roles.map((r) => (
-                        <Badge key={r} variant="secondary" className="text-[11px]">
-                          {r}
-                        </Badge>
-                      ))}
-                    </div>
-                  </div>
-
-                  <div className="rounded-md border border-border p-2.5 sm:col-span-2">
-                    <p className="text-[11px] text-muted-foreground">{t('nav.branches')}</p>
-                    <p className="font-medium mt-0.5">
-                      {detailEmployee.branches.length > 0
-                        ? detailEmployee.branches
-                            .map((b) => `${b.branchName} (${b.branchCode})`)
-                            .join(', ')
-                        : t('common.none')}
-                    </p>
-                  </div>
-                </div>
-              </div>
-
-              <DialogFooter className="pt-1.5 sm:justify-between">
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  className="text-destructive border-destructive/30 hover:bg-destructive/10 hover:text-destructive"
-                  disabled={!isOnline || detailEmployee.userId === currentUserId}
-                  onClick={() => setDeleteTarget(detailEmployee)}
-                >
-                  <Trash2 className="size-3.5 mr-1.5" />
-                  {t('employees.deleteConfirm')}
-                </Button>
-                <Button type="button" size="sm" onClick={() => setDetailEmployee(null)}>
-                  {t('common.done')}
-                </Button>
-              </DialogFooter>
-            </>
-          )}
-        </DialogContent>
-      </Dialog>
+      <EmployeeDetailDialog
+        employee={detailEmployee}
+        onClose={() => setDetailEmployee(null)}
+        canDelete
+        deleteDisabled={!isOnline || detailEmployee?.userId === currentUserId}
+        onRequestDelete={(emp) => setDeleteTarget(emp)}
+      />
 
       {/* Delete Confirmation Modal */}
       <Dialog

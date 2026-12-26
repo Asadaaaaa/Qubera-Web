@@ -1,6 +1,7 @@
 import { useMemo, useState, type FormEvent } from 'react';
-import { GitBranch, Plus } from 'lucide-react';
+import { Eye, GitBranch, Plus } from 'lucide-react';
 import { toast } from 'sonner';
+import { BranchDetailDialog } from '@/components/entity-detail-dialogs';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
@@ -8,6 +9,7 @@ import {
   createDataTableColumnHelper,
   DataTable,
   DataTableColumnHeader,
+  DataTableRowActions,
   type DataTableColumnDef
 } from '@/components/ui/data-table';
 import {
@@ -43,6 +45,7 @@ export function BranchesView({
 }: BranchesViewProps) {
   const { t } = useI18n();
   const [open, setOpen] = useState(false);
+  const [detailBranch, setDetailBranch] = useState<BranchItem | null>(null);
   const [name, setName] = useState('');
   const [code, setCode] = useState('');
   const [address, setAddress] = useState('');
@@ -102,10 +105,42 @@ export function BranchesView({
             {row.original.isActive ? t('common.active') : t('common.inactive')}
           </Badge>
         )
+      }),
+      branchCol.display({
+        id: 'actions',
+        enableHiding: false,
+        meta: {
+          label: t('employees.colActions'),
+          headerClassName: 'text-right w-[72px]',
+          className: 'text-right'
+        },
+        header: () => <span>{t('employees.colActions')}</span>,
+        cell: ({ row }) => (
+          <DataTableRowActions
+            actions={[
+              {
+                id: 'view',
+                label: t('employees.viewDetails'),
+                icon: <Eye className="size-3.5" />,
+                onSelect: () => setDetailBranch(row.original)
+              }
+            ]}
+          />
+        )
       })
     ],
     [t]
   );
+
+  const assignedCountByBranch = useMemo(() => {
+    const counts = new Map<string, number>();
+    for (const emp of overview.employees) {
+      for (const b of emp.branches) {
+        counts.set(b.branchId, (counts.get(b.branchId) ?? 0) + 1);
+      }
+    }
+    return counts;
+  }, [overview.employees]);
 
   async function handleCreate(e: FormEvent) {
     e.preventDefault();
@@ -203,11 +238,20 @@ export function BranchesView({
             columns={columns}
             data={overview.branches}
             getRowId={(row) => row.id}
+            onRowClick={(branch) => setDetailBranch(branch)}
             searchPlaceholder={t('table.searchPlaceholder')}
             emptyMessage={t('overview.emptyBranches')}
           />
         </CardContent>
       </Card>
+
+      <BranchDetailDialog
+        branch={detailBranch}
+        assignedEmployeeCount={
+          detailBranch ? (assignedCountByBranch.get(detailBranch.id) ?? 0) : 0
+        }
+        onClose={() => setDetailBranch(null)}
+      />
     </div>
   );
 }

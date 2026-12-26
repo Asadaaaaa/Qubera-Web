@@ -307,6 +307,10 @@ const en = {
   'branches.submitButton': 'Save Branch',
   'branches.createdToast': 'Branch "{name}" added successfully.',
   'branches.createError': 'Failed to create branch.',
+  'branches.detailTitle': 'Branch Details',
+  'branches.detailDesc': 'Configuration and assignment summary for {name}.',
+  'branches.detailEmployees': 'Assigned Employees',
+  'branches.detailCreated': 'Created',
 
   // Employees View
   'employees.cardTitle': 'Employees',
@@ -447,7 +451,8 @@ const en = {
   'table.firstPage': 'Go to first page',
   'table.prevPage': 'Go to previous page',
   'table.nextPage': 'Go to next page',
-  'table.lastPage': 'Go to last page'
+  'table.lastPage': 'Go to last page',
+  'table.openActions': 'Open actions'
 } as const;
 
 export type TranslationKey = keyof typeof en;
@@ -755,6 +760,10 @@ const id: Record<TranslationKey, string> = {
   'branches.submitButton': 'Simpan Cabang',
   'branches.createdToast': 'Cabang "{name}" berhasil ditambahkan.',
   'branches.createError': 'Gagal menambah cabang.',
+  'branches.detailTitle': 'Detail Cabang',
+  'branches.detailDesc': 'Ringkasan konfigurasi dan penempatan untuk {name}.',
+  'branches.detailEmployees': 'Pegawai Ditempatkan',
+  'branches.detailCreated': 'Dibuat',
 
   // Employees View
   'employees.cardTitle': 'Pegawai',
@@ -895,7 +904,8 @@ const id: Record<TranslationKey, string> = {
   'table.firstPage': 'Halaman pertama',
   'table.prevPage': 'Halaman sebelumnya',
   'table.nextPage': 'Halaman berikutnya',
-  'table.lastPage': 'Halaman terakhir'
+  'table.lastPage': 'Halaman terakhir',
+  'table.openActions': 'Buka menu aksi'
 };
 
 const dictionaries: Record<Locale, Record<TranslationKey, string>> = { en, id };
