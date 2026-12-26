@@ -1,5 +1,4 @@
-const API_BASE_URL =
-  import.meta.env.VITE_API_BASE_URL ?? 'http://localhost:3000/primary/v1';
+const API_BASE_URL = import.meta.env.VITE_API_BASE_URL ?? '/primary/v1';
 
 const SESSION_STORAGE_KEY = 'qubera.session.v1';
 const OFFLINE_CACHE_PREFIX = 'qubera.cache.';
