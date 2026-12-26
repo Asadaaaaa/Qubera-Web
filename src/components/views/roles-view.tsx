@@ -82,15 +82,11 @@ export function RolesView({ token, companyId, overview, isOnline, onRefresh }: R
       }),
       roleCol.accessor((row) => row.permissions.length, {
         id: 'permissions',
-        meta: { label: t('roles.colPermissions') },
+        meta: { label: t('roles.colPermissions'), className: 'tabular-nums text-xs' },
         header: ({ column }) => (
           <DataTableColumnHeader column={column} title={t('roles.colPermissions')} />
         ),
-        cell: (info) => (
-          <Badge variant="outline" className="font-mono text-[11px] tabular-nums">
-            {t('roles.permCount', { count: info.getValue() })}
-          </Badge>
-        )
+        cell: (info) => info.getValue()
       }),
       roleCol.accessor((row) => row.description ?? '', {
         id: 'description',
