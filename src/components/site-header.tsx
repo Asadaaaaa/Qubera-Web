@@ -111,8 +111,8 @@ export function SiteHeader({
             <DropdownMenuContent align="end" className="w-72">
               <DropdownMenuLabel className="flex items-center justify-between text-xs">
                 <span>{t('notif.title')}</span>
-                <Badge variant="outline" className="text-[10px]">
-                  P1
+                <Badge variant="outline" className="text-[10px] font-mono">
+                  v1.1
                 </Badge>
               </DropdownMenuLabel>
               <DropdownMenuSeparator />

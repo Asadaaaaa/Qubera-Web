@@ -115,8 +115,8 @@ const navGroups: NavGroupConfig[] = [
     icon: Users,
     defaultOpen: true,
     items: [
-      { id: 'attendance', labelKey: 'nav.attendance', icon: CalendarClock, badge: 'P1' },
-      { id: 'payroll', labelKey: 'nav.payroll', icon: Wallet, badge: 'P2' }
+      { id: 'attendance', labelKey: 'nav.attendance', icon: CalendarClock, badge: 'v1.1' },
+      { id: 'payroll', labelKey: 'nav.payroll', icon: Wallet, badge: 'v1.2' }
     ]
   }
 ];

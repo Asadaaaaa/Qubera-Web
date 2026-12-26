@@ -36,7 +36,7 @@ export function DashboardMockup({ compact = false, className = '' }: DashboardMo
       badge: isId ? 'Live' : 'Live',
       badgeIcon: Building2,
       foot1: isId ? '1 Kantor Pusat (HQ)' : '1 Headquarters (HQ)',
-      foot2: isId ? 'Titik radius GPS siap (P1)' : 'GPS radius points ready (P1)'
+      foot2: isId ? 'Titik radius GPS siap (v1.1)' : 'GPS radius points ready (v1.1)'
     },
     {
       label: isId ? 'Pegawai Terdaftar' : 'Registered Employees',
@@ -124,12 +124,12 @@ export function DashboardMockup({ compact = false, className = '' }: DashboardMo
               <div className="ml-3.5 border-l border-sidebar-border pl-2.5 space-y-0.5 text-[10.5px]">
                 <div className="flex items-center justify-between px-2 py-1 text-muted-foreground">
                   <span>{isId ? 'Kehadiran' : 'Attendance'}</span>
-                  <span className="font-mono text-[9px]">P1</span>
+                  <span className="font-mono text-[9px]">v1.1</span>
                 </div>
                 {!compact && (
                   <div className="flex items-center justify-between px-2 py-1 text-muted-foreground">
                     <span>{isId ? 'Penggajian' : 'Payroll'}</span>
-                    <span className="font-mono text-[9px]">P2</span>
+                    <span className="font-mono text-[9px]">v1.2</span>
                   </div>
                 )}
               </div>
@@ -223,7 +223,7 @@ export function DashboardMockup({ compact = false, className = '' }: DashboardMo
                     {isId ? 'Tren Kehadiran' : 'Attendance Trend'}
                   </span>
                   <span className="hidden sm:inline whitespace-nowrap rounded-full border border-border px-1.5 py-0.5 text-[8.5px] text-muted-foreground">
-                    P1 Preview
+                    v1.1 Preview
                   </span>
                 </div>
                 <span className="shrink-0 inline-flex items-center gap-1 rounded-md border border-border px-2 py-0.5 text-[9px] text-muted-foreground">
