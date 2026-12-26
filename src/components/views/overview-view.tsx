@@ -1,6 +1,7 @@
 import { useMemo } from 'react';
 import { AttendanceChart } from '@/components/attendance-chart';
 import { SectionCards } from '@/components/section-cards';
+import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Badge } from '@/components/ui/badge';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import {
@@ -39,16 +40,38 @@ export function OverviewView({ overview }: OverviewViewProps) {
         header: ({ column }) => (
           <DataTableColumnHeader column={column} title={t('overview.colName')} />
         ),
-        cell: (info) => info.getValue()
+        cell: ({ row }) => {
+          const initials =
+            row.original.name
+              .trim()
+              .split(/\s+/)
+              .slice(0, 2)
+              .map((p) => p[0]?.toUpperCase() ?? '')
+              .join('') || 'U';
+          return (
+            <div className="flex items-center gap-2">
+              <Avatar className="size-6 shrink-0">
+                {row.original.photoUrl && (
+                  <AvatarImage src={row.original.photoUrl} alt={row.original.name} />
+                )}
+                <AvatarFallback className="text-[10px] font-medium">{initials}</AvatarFallback>
+              </Avatar>
+              <span className="truncate">{row.original.name}</span>
+            </div>
+          );
+        }
       }),
-      employeeCol.accessor((row) => `@${row.username} · ${row.email}`, {
-        id: 'identity',
-        meta: { label: t('overview.colIdentity'), className: 'text-xs text-muted-foreground' },
-        header: ({ column }) => (
-          <DataTableColumnHeader column={column} title={t('overview.colIdentity')} />
-        ),
-        cell: (info) => info.getValue()
-      }),
+      employeeCol.accessor(
+        (row) => (row.email ? `@${row.username} · ${row.email}` : `@${row.username}`),
+        {
+          id: 'identity',
+          meta: { label: t('overview.colIdentity'), className: 'text-xs text-muted-foreground' },
+          header: ({ column }) => (
+            <DataTableColumnHeader column={column} title={t('overview.colIdentity')} />
+          ),
+          cell: (info) => info.getValue()
+        }
+      ),
       employeeCol.accessor((row) => row.branches.map((b) => b.branchCode).join(', '), {
         id: 'branches',
         meta: { label: t('overview.colBranches'), className: 'text-xs' },

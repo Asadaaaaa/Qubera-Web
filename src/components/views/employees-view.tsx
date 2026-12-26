@@ -1,6 +1,7 @@
-import { useMemo, useState, type FormEvent } from 'react';
-import { Copy, MailPlus, Users } from 'lucide-react';
+import { useMemo, useRef, useState, type ChangeEvent, type FormEvent } from 'react';
+import { Copy, Trash2, Upload, UserPlus, Users } from 'lucide-react';
 import { toast } from 'sonner';
+import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
@@ -28,13 +29,7 @@ import {
   SelectTrigger,
   SelectValue
 } from '@/components/ui/select';
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import {
-  apiCreateInvitation,
-  type EmployeeItem,
-  type InvitationItem,
-  type TenantOverviewData
-} from '@/lib/api';
+import { apiCreateEmployee, type EmployeeItem, type TenantOverviewData } from '@/lib/api';
 import { useI18n } from '@/lib/i18n';
 
 interface EmployeesViewProps {
@@ -46,7 +41,44 @@ interface EmployeesViewProps {
 }
 
 const employeeCol = createDataTableColumnHelper<EmployeeItem>();
-const invitationCol = createDataTableColumnHelper<InvitationItem>();
+
+function getInitials(name: string): string {
+  return name
+    .trim()
+    .split(/\s+/)
+    .slice(0, 2)
+    .map((p) => p[0]?.toUpperCase() ?? '')
+    .join('') || 'U';
+}
+
+function sanitizePrefix(value: string): string {
+  return value.toLowerCase().replace(/[^a-z0-9._-]/g, '');
+}
+
+async function resizePhotoToDataUrl(file: File): Promise<string> {
+  if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type)) {
+    throw new Error('UNSUPPORTED_TYPE');
+  }
+
+  const bitmap = await createImageBitmap(file);
+  try {
+    const target = 256;
+    const canvas = document.createElement('canvas');
+    canvas.width = target;
+    canvas.height = target;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) throw new Error('NO_CANVAS');
+
+    const side = Math.min(bitmap.width, bitmap.height);
+    const sx = Math.max(0, (bitmap.width - side) / 2);
+    const sy = Math.max(0, (bitmap.height - side) / 2);
+    ctx.drawImage(bitmap, sx, sy, side, side, 0, 0, target, target);
+
+    return canvas.toDataURL('image/jpeg', 0.82);
+  } finally {
+    bitmap.close();
+  }
+}
 
 export function EmployeesView({
   token,
@@ -55,13 +87,35 @@ export function EmployeesView({
   isOnline,
   onRefresh
 }: EmployeesViewProps) {
-  const { locale, t } = useI18n();
+  const { t } = useI18n();
+  const fileInputRef = useRef<HTMLInputElement>(null);
+
   const [open, setOpen] = useState(false);
+  const [name, setName] = useState('');
+  const [usernamePrefix, setUsernamePrefix] = useState('');
   const [email, setEmail] = useState('');
+  const [phone, setPhone] = useState('');
+  const [password, setPassword] = useState('');
+  const [photoUrl, setPhotoUrl] = useState<string | null>(null);
   const [roleSlug, setRoleSlug] = useState('employee');
   const [branchId, setBranchId] = useState<string>('none');
   const [submitting, setSubmitting] = useState(false);
-  const [issuedToken, setIssuedToken] = useState<{ email: string; token: string } | null>(null);
+  const [createdInfo, setCreatedInfo] = useState<{
+    name: string;
+    username: string;
+    employeeCode: string;
+    photoUrl: string | null;
+    temporaryPassword: string | null;
+  } | null>(null);
+
+  const companySuffix = useMemo(
+    () => overview.company.slug.trim().toLowerCase().replace(/-/g, '_'),
+    [overview.company.slug]
+  );
+
+  const previewUsername = usernamePrefix.trim()
+    ? `${usernamePrefix.trim().replace(/^-+|-+$/g, '')}-${companySuffix}`
+    : `username-${companySuffix}`;
 
   const employeeColumns = useMemo<Array<DataTableColumnDef<EmployeeItem>>>(
     () => [
@@ -73,17 +127,28 @@ export function EmployeesView({
         ),
         cell: (info) => info.getValue()
       }),
-      employeeCol.accessor((row) => `${row.name} @${row.username} ${row.email}`, {
+      employeeCol.accessor((row) => `${row.name} @${row.username} ${row.email ?? ''}`, {
         id: 'employee',
         meta: { label: t('nav.employees') },
         header: ({ column }) => (
           <DataTableColumnHeader column={column} title={t('nav.employees')} />
         ),
         cell: ({ row }) => (
-          <div>
-            <div className="font-medium text-sm">{row.original.name}</div>
-            <div className="text-xs text-muted-foreground">
-              @{row.original.username} · {row.original.email}
+          <div className="flex items-center gap-2.5">
+            <Avatar className="size-8 shrink-0">
+              {row.original.photoUrl && (
+                <AvatarImage src={row.original.photoUrl} alt={row.original.name} />
+              )}
+              <AvatarFallback className="text-[11px] font-medium">
+                {getInitials(row.original.name)}
+              </AvatarFallback>
+            </Avatar>
+            <div className="min-w-0">
+              <div className="truncate font-medium text-sm">{row.original.name}</div>
+              <div className="truncate text-xs text-muted-foreground">
+                @{row.original.username}
+                {row.original.email ? ` · ${row.original.email}` : ''}
+              </div>
             </div>
           </div>
         )
@@ -139,81 +204,66 @@ export function EmployeesView({
     [t]
   );
 
-  const invitationColumns = useMemo<Array<DataTableColumnDef<InvitationItem>>>(
-    () => [
-      invitationCol.accessor('email', {
-        id: 'email',
-        meta: { label: t('common.email'), className: 'font-medium' },
-        header: ({ column }) => (
-          <DataTableColumnHeader column={column} title={t('common.email')} />
-        ),
-        cell: (info) => info.getValue()
-      }),
-      invitationCol.accessor('roleSlug', {
-        id: 'roleSlug',
-        meta: { label: t('common.role') },
-        header: ({ column }) => (
-          <DataTableColumnHeader column={column} title={t('common.role')} />
-        ),
-        cell: (info) => (
-          <Badge variant="secondary" className="text-[11px]">
-            {info.getValue()}
-          </Badge>
-        )
-      }),
-      invitationCol.accessor('status', {
-        id: 'status',
-        meta: { label: t('common.status') },
-        header: ({ column }) => (
-          <DataTableColumnHeader column={column} title={t('common.status')} />
-        ),
-        cell: (info) => (
-          <Badge variant="outline" className="capitalize text-[11px]">
-            {info.getValue()}
-          </Badge>
-        )
-      }),
-      invitationCol.accessor('expiresAt', {
-        id: 'expiresAt',
-        sortFn: 'datetime',
-        meta: { label: t('employees.expiresAt'), className: 'text-xs text-muted-foreground' },
-        header: ({ column }) => (
-          <DataTableColumnHeader column={column} title={t('employees.expiresAt')} />
-        ),
-        cell: (info) =>
-          new Date(info.getValue()).toLocaleDateString(locale === 'id' ? 'id-ID' : 'en-US', {
-            day: '2-digit',
-            month: 'short',
-            year: 'numeric'
-          })
-      })
-    ],
-    [locale, t]
-  );
+  function resetForm() {
+    setName('');
+    setUsernamePrefix('');
+    setEmail('');
+    setPhone('');
+    setPassword('');
+    setPhotoUrl(null);
+    setRoleSlug('employee');
+    setBranchId('none');
+    setCreatedInfo(null);
+    if (fileInputRef.current) fileInputRef.current.value = '';
+  }
 
-  async function handleInvite(e: FormEvent) {
+  async function handlePhotoChange(e: ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    try {
+      const dataUrl = await resizePhotoToDataUrl(file);
+      setPhotoUrl(dataUrl);
+    } catch {
+      toast.error(t('employees.photoError'));
+      e.target.value = '';
+    }
+  }
+
+  async function handleAddEmployee(e: FormEvent) {
     e.preventDefault();
     setSubmitting(true);
     try {
-      const created = await apiCreateInvitation(token, companyId, {
-        email: email.trim(),
+      const created = await apiCreateEmployee(token, companyId, {
+        name: name.trim(),
+        username: usernamePrefix.trim(),
+        email: email.trim() || undefined,
+        phone: phone.trim() || undefined,
+        photoUrl: photoUrl ?? undefined,
+        password: password || undefined,
         roleSlug,
         branchId: branchId === 'none' ? undefined : branchId
       });
-      setIssuedToken({ email: created.email, token: created.invitationToken });
-      toast.success(t('employees.invitedToast', { email: created.email }));
-      setEmail('');
+      setCreatedInfo({
+        name: created.name,
+        username: created.username,
+        employeeCode: created.employeeCode,
+        photoUrl: created.photoUrl,
+        temporaryPassword: created.temporaryPassword
+      });
+      toast.success(
+        t('employees.createdToast', { name: created.name, username: created.username })
+      );
       await onRefresh();
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : t('employees.inviteError'));
+      toast.error(err instanceof Error ? err.message : t('employees.createError'));
     } finally {
       setSubmitting(false);
     }
   }
 
-  async function copyToken(value: string) {
+  async function copyValue(value: string, messageKey: 'employees.copiedUsername' | 'employees.copiedPassword') {
     await navigator.clipboard.writeText(value);
-    toast.success(t('employees.copiedToast'));
+    toast.success(t(messageKey));
   }
 
   return (
@@ -232,40 +282,87 @@ export function EmployeesView({
             open={open}
             onOpenChange={(v) => {
               setOpen(v);
-              if (!v) setIssuedToken(null);
+              if (!v) resetForm();
             }}
           >
             <DialogTrigger asChild>
               <Button size="sm" disabled={!isOnline}>
-                <MailPlus className="size-4 mr-1.5" />
-                {t('employees.inviteButton')}
+                <UserPlus className="size-4 mr-1.5" />
+                {t('employees.addButton')}
               </Button>
             </DialogTrigger>
-            <DialogContent>
+            <DialogContent className="sm:max-w-lg">
               <DialogHeader>
-                <DialogTitle>{t('employees.dialogTitle')}</DialogTitle>
+                <DialogTitle>
+                  {createdInfo ? t('employees.createdTitle') : t('employees.addDialogTitle')}
+                </DialogTitle>
                 <DialogDescription>
-                  {t('employees.dialogDesc', { company: overview.company.name })}
+                  {createdInfo
+                    ? t('employees.createdDesc', { name: createdInfo.name })
+                    : t('employees.addDialogDesc', { company: overview.company.name })}
                 </DialogDescription>
               </DialogHeader>
 
-              {issuedToken ? (
-                <div className="space-y-3 py-2">
-                  <p className="text-sm">
-                    {t('employees.issuedMessage', { email: issuedToken.email })}
-                  </p>
-                  <div className="flex items-center gap-2">
-                    <Input readOnly value={issuedToken.token} className="font-mono text-xs" />
-                    <Button
-                      type="button"
-                      variant="outline"
-                      size="icon"
-                      onClick={() => copyToken(issuedToken.token)}
-                    >
-                      <Copy className="size-4" />
-                    </Button>
+              {createdInfo ? (
+                <div className="space-y-4 py-2">
+                  <div className="flex items-center gap-3 rounded-lg border border-border bg-muted/40 p-3">
+                    <Avatar className="size-10 shrink-0">
+                      {createdInfo.photoUrl && (
+                        <AvatarImage src={createdInfo.photoUrl} alt={createdInfo.name} />
+                      )}
+                      <AvatarFallback className="text-xs font-medium">
+                        {getInitials(createdInfo.name)}
+                      </AvatarFallback>
+                    </Avatar>
+                    <div className="min-w-0">
+                      <p className="truncate text-sm font-semibold">{createdInfo.name}</p>
+                      <p className="font-mono text-xs text-muted-foreground">
+                        {createdInfo.employeeCode}
+                      </p>
+                    </div>
                   </div>
-                  <p className="text-xs text-muted-foreground">{t('employees.issuedNote')}</p>
+
+                  <div className="grid gap-1.5">
+                    <Label>{t('employees.createdUsername')}</Label>
+                    <div className="flex items-center gap-2">
+                      <Input readOnly value={createdInfo.username} className="font-mono text-xs" />
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="icon"
+                        onClick={() => copyValue(createdInfo.username, 'employees.copiedUsername')}
+                      >
+                        <Copy className="size-4" />
+                      </Button>
+                    </div>
+                  </div>
+
+                  {createdInfo.temporaryPassword && (
+                    <div className="grid gap-1.5">
+                      <Label>{t('employees.createdTempPassword')}</Label>
+                      <div className="flex items-center gap-2">
+                        <Input
+                          readOnly
+                          value={createdInfo.temporaryPassword}
+                          className="font-mono text-xs"
+                        />
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="icon"
+                          onClick={() =>
+                            copyValue(createdInfo.temporaryPassword!, 'employees.copiedPassword')
+                          }
+                        >
+                          <Copy className="size-4" />
+                        </Button>
+                      </div>
+                      <p className="text-xs text-muted-foreground">
+                        {t('employees.createdTempNote')}
+                      </p>
+                    </div>
+                  )}
+
                   <DialogFooter>
                     <Button type="button" onClick={() => setOpen(false)}>
                       {t('common.done')}
@@ -273,55 +370,172 @@ export function EmployeesView({
                   </DialogFooter>
                 </div>
               ) : (
-                <form onSubmit={handleInvite} className="grid gap-4 py-2">
+                <form onSubmit={handleAddEmployee} className="grid gap-4 py-2">
+                  {/* Optional Photo Upload */}
+                  <div className="flex items-center gap-4">
+                    <Avatar className="size-14 border border-border">
+                      {photoUrl && <AvatarImage src={photoUrl} alt={name || 'Preview'} />}
+                      <AvatarFallback className="text-sm font-medium">
+                        {name.trim() ? getInitials(name) : <Users className="size-5 text-muted-foreground" />}
+                      </AvatarFallback>
+                    </Avatar>
+                    <div className="space-y-1.5">
+                      <Label className="text-xs">{t('employees.photoLabel')}</Label>
+                      <div className="flex flex-wrap items-center gap-2">
+                        <input
+                          ref={fileInputRef}
+                          type="file"
+                          accept="image/jpeg,image/png,image/webp"
+                          onChange={handlePhotoChange}
+                          className="hidden"
+                        />
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="sm"
+                          className="h-8 gap-1.5 text-xs"
+                          onClick={() => fileInputRef.current?.click()}
+                        >
+                          <Upload className="size-3.5" />
+                          <span>{t('employees.photoUpload')}</span>
+                        </Button>
+                        {photoUrl && (
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="sm"
+                            className="h-8 gap-1 text-xs text-muted-foreground"
+                            onClick={() => {
+                              setPhotoUrl(null);
+                              if (fileInputRef.current) fileInputRef.current.value = '';
+                            }}
+                          >
+                            <Trash2 className="size-3.5" />
+                            <span>{t('employees.photoRemove')}</span>
+                          </Button>
+                        )}
+                      </div>
+                      <p className="text-[11px] text-muted-foreground">{t('employees.photoHint')}</p>
+                    </div>
+                  </div>
+
+                  {/* Name */}
                   <div className="grid gap-2">
-                    <Label htmlFor="inv-email">{t('employees.emailLabel')}</Label>
+                    <Label htmlFor="emp-name">{t('employees.nameLabel')}</Label>
                     <Input
-                      id="inv-email"
-                      type="email"
-                      placeholder={t('employees.emailPlaceholder')}
-                      value={email}
-                      onChange={(e) => setEmail(e.target.value)}
+                      id="emp-name"
+                      placeholder={t('employees.namePlaceholder')}
+                      value={name}
+                      onChange={(e) => setName(e.target.value)}
                       required
                     />
                   </div>
-                  <div className="grid gap-2">
-                    <Label>{t('common.role')}</Label>
-                    <Select value={roleSlug} onValueChange={setRoleSlug}>
-                      <SelectTrigger>
-                        <SelectValue />
-                      </SelectTrigger>
-                      <SelectContent>
-                        {overview.roles.map((r) => (
-                          <SelectItem key={r.id} value={r.slug}>
-                            {r.name} ({r.slug})
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
+
+                  {/* Username + automatic company slug suffix */}
+                  <div className="grid gap-1.5">
+                    <Label htmlFor="emp-username">{t('employees.usernameLabel')}</Label>
+                    <div className="flex items-stretch rounded-md border border-input bg-transparent shadow-xs focus-within:border-ring focus-within:ring-[3px] focus-within:ring-ring/50 overflow-hidden">
+                      <input
+                        id="emp-username"
+                        type="text"
+                        placeholder={t('employees.usernamePlaceholder')}
+                        value={usernamePrefix}
+                        onChange={(e) => setUsernamePrefix(sanitizePrefix(e.target.value))}
+                        className="h-9 min-w-0 flex-1 bg-transparent px-3 text-sm outline-none placeholder:text-muted-foreground"
+                        required
+                      />
+                      <span className="flex shrink-0 items-center border-l border-border bg-muted px-2.5 font-mono text-xs text-muted-foreground">
+                        -{companySuffix}
+                      </span>
+                    </div>
+                    <p className="text-[11px] text-muted-foreground">
+                      {t('employees.usernamePreview')}{' '}
+                      <span className="font-mono text-foreground">{previewUsername}</span>
+                    </p>
                   </div>
-                  <div className="grid gap-2">
-                    <Label>{t('employees.branchAssignLabel')}</Label>
-                    <Select value={branchId} onValueChange={setBranchId}>
-                      <SelectTrigger>
-                        <SelectValue />
-                      </SelectTrigger>
-                      <SelectContent>
-                        <SelectItem value="none">{t('common.none')}</SelectItem>
-                        {overview.branches.map((b) => (
-                          <SelectItem key={b.id} value={b.id}>
-                            {b.name} ({b.code})
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
+
+                  {/* Role & Branch */}
+                  <div className="grid gap-3 sm:grid-cols-2">
+                    <div className="grid gap-2">
+                      <Label>{t('common.role')}</Label>
+                      <Select value={roleSlug} onValueChange={setRoleSlug}>
+                        <SelectTrigger>
+                          <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent>
+                          {overview.roles.map((r) => (
+                            <SelectItem key={r.id} value={r.slug}>
+                              {r.name} ({r.slug})
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                    </div>
+                    <div className="grid gap-2">
+                      <Label>{t('employees.branchAssignLabel')}</Label>
+                      <Select value={branchId} onValueChange={setBranchId}>
+                        <SelectTrigger>
+                          <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="none">{t('common.none')}</SelectItem>
+                          {overview.branches.map((b) => (
+                            <SelectItem key={b.id} value={b.id}>
+                              {b.name} ({b.code})
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                    </div>
                   </div>
+
+                  {/* Optional Email & Phone */}
+                  <div className="grid gap-3 sm:grid-cols-2">
+                    <div className="grid gap-2">
+                      <Label htmlFor="emp-email">{t('employees.emailOptionalLabel')}</Label>
+                      <Input
+                        id="emp-email"
+                        type="email"
+                        placeholder={t('employees.emailPlaceholder')}
+                        value={email}
+                        onChange={(e) => setEmail(e.target.value)}
+                      />
+                    </div>
+                    <div className="grid gap-2">
+                      <Label htmlFor="emp-phone">{t('employees.phoneOptionalLabel')}</Label>
+                      <Input
+                        id="emp-phone"
+                        type="tel"
+                        placeholder={t('employees.phonePlaceholder')}
+                        value={phone}
+                        onChange={(e) => setPhone(e.target.value)}
+                      />
+                    </div>
+                  </div>
+
+                  {/* Optional Initial Password */}
+                  <div className="grid gap-1.5">
+                    <Label htmlFor="emp-password">{t('employees.passwordOptionalLabel')}</Label>
+                    <Input
+                      id="emp-password"
+                      type="password"
+                      autoComplete="new-password"
+                      placeholder={t('employees.passwordOptionalPlaceholder')}
+                      value={password}
+                      onChange={(e) => setPassword(e.target.value)}
+                      minLength={8}
+                    />
+                    <p className="text-[11px] text-muted-foreground">
+                      {t('employees.passwordOptionalHint')}
+                    </p>
+                  </div>
+
                   <DialogFooter>
                     <Button type="button" variant="outline" onClick={() => setOpen(false)}>
                       {t('common.cancel')}
                     </Button>
                     <Button type="submit" disabled={submitting}>
-                      {submitting ? t('employees.creatingInvite') : t('employees.submitInvite')}
+                      {submitting ? t('employees.adding') : t('employees.submitAdd')}
                     </Button>
                   </DialogFooter>
                 </form>
@@ -331,36 +545,13 @@ export function EmployeesView({
         </CardHeader>
 
         <CardContent>
-          <Tabs defaultValue="directory">
-            <TabsList className="mb-3">
-              <TabsTrigger value="directory">
-                {t('employees.tabDirectory', { count: overview.employees.length })}
-              </TabsTrigger>
-              <TabsTrigger value="invitations">
-                {t('employees.tabInvitations', { count: overview.invitations.length })}
-              </TabsTrigger>
-            </TabsList>
-
-            <TabsContent value="directory">
-              <DataTable
-                columns={employeeColumns}
-                data={overview.employees}
-                getRowId={(row) => row.id}
-                searchPlaceholder={t('common.searchEmployeesPlaceholder')}
-                emptyMessage={t('overview.emptyEmployees')}
-              />
-            </TabsContent>
-
-            <TabsContent value="invitations">
-              <DataTable
-                columns={invitationColumns}
-                data={overview.invitations}
-                getRowId={(row) => row.id}
-                searchPlaceholder={t('table.searchPlaceholder')}
-                emptyMessage={t('employees.emptyInvitations')}
-              />
-            </TabsContent>
-          </Tabs>
+          <DataTable
+            columns={employeeColumns}
+            data={overview.employees}
+            getRowId={(row) => row.id}
+            searchPlaceholder={t('common.searchEmployeesPlaceholder')}
+            emptyMessage={t('overview.emptyEmployees')}
+          />
         </CardContent>
       </Card>
     </div>

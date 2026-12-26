@@ -43,8 +43,9 @@ export interface EmployeeItem {
   userId: string;
   name: string;
   username: string;
-  email: string;
+  email: string | null;
   phone: string | null;
+  photoUrl: string | null;
   employeeCode: string;
   employmentStatus: string;
   countsForBilling: boolean;
@@ -282,6 +283,43 @@ export async function apiCreateBranch(
   if (!res.ok) {
     throw new Error(json?.message ?? 'Failed to create branch');
   }
+}
+
+export async function apiCreateEmployee(
+  token: string,
+  companyId: string,
+  payload: {
+    name: string;
+    username: string;
+    email?: string;
+    phone?: string;
+    photoUrl?: string;
+    password?: string;
+    roleSlug: string;
+    branchId?: string;
+  }
+): Promise<{
+  id: string;
+  name: string;
+  username: string;
+  email: string | null;
+  phone: string | null;
+  photoUrl: string | null;
+  employeeCode: string;
+  roleSlug: string;
+  branchId: string | null;
+  temporaryPassword: string | null;
+}> {
+  const res = await fetch(`${API_BASE_URL}/employees`, {
+    method: 'POST',
+    headers: tenantHeaders(token, companyId, true),
+    body: JSON.stringify(payload)
+  });
+  const json = await res.json();
+  if (!res.ok) {
+    throw new Error(json?.message ?? 'Failed to add employee');
+  }
+  return json.data;
 }
 
 export async function apiCreateInvitation(
