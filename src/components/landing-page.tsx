@@ -8,7 +8,9 @@ import {
   Camera,
   CheckCircle2,
   Clock,
+  Mail,
   MapPin,
+  MessageCircle,
   Moon,
   Package,
   QrCode,
@@ -908,6 +910,28 @@ export function LandingPage({ isAuthenticated, onNavigate }: LandingPageProps) {
               <p className="text-2xl sm:text-3xl font-medium tracking-tight">
                 {t('landing.footerContact')}
               </p>
+              <div className="flex flex-wrap items-center gap-2.5 pt-1">
+                <Button asChild size="sm" className="rounded-full px-4 text-xs">
+                  <a
+                    href="https://wa.me/6285891851126"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    title="wa.me/6285891851126"
+                  >
+                    <MessageCircle className="size-3.5" />
+                    <span>{t('landing.footerWhatsapp')}</span>
+                  </a>
+                </Button>
+                <Button asChild size="sm" variant="outline" className="rounded-full px-4 text-xs">
+                  <a
+                    href="mailto:mikailasada@gmail.com"
+                    title="mikailasada@gmail.com"
+                  >
+                    <Mail className="size-3.5" />
+                    <span>{t('landing.footerEmail')}</span>
+                  </a>
+                </Button>
+              </div>
               <div className="flex flex-wrap gap-5 pt-2 text-xs text-muted-foreground">
                 {[
                   { id: '#features', label: t('landing.navFeatures') },
