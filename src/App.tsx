@@ -30,8 +30,8 @@ export default function App() {
   const [mode, setMode] = useState<'login' | 'register'>('login');
 
   // Login form
-  const [identity, setIdentity] = useState('mika');
-  const [password, setPassword] = useState('DemoPassword2026');
+  const [identity, setIdentity] = useState('');
+  const [password, setPassword] = useState('');
 
   // Register form
   const [regName, setRegName] = useState('');
@@ -216,7 +216,7 @@ export default function App() {
                 <div className="space-y-1">
                   <h1 className="text-lg font-semibold tracking-tight">Masuk ke Qubera</h1>
                   <p className="text-xs text-muted-foreground">
-                    Satu kolom identitas (username atau email). Akun dev siap pakai telah diisi.
+                    Satu kolom identitas (username atau email).
                   </p>
                 </div>
 
@@ -268,7 +268,7 @@ export default function App() {
                 <div className="space-y-1">
                   <h1 className="text-lg font-semibold tracking-tight">Tenant Perusahaan Baru</h1>
                   <p className="text-xs text-muted-foreground">
-                    Membuat perusahaan terisolasi (PostgreSQL RLS) beserta role bawaan.
+                    Membuat perusahaan terisolasi beserta role bawaan.
                   </p>
                 </div>
 
