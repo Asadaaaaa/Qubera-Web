@@ -7,6 +7,7 @@ import { SiteHeader } from '@/components/site-header';
 import { SidebarInset, SidebarProvider } from '@/components/ui/sidebar';
 import { Skeleton } from '@/components/ui/skeleton';
 import { AccountView } from '@/components/views/account-view';
+import { AttendanceView } from '@/components/views/attendance-view';
 import { BranchesView } from '@/components/views/branches-view';
 import { EmployeesView } from '@/components/views/employees-view';
 import { OverviewView } from '@/components/views/overview-view';
@@ -194,6 +195,13 @@ export default function App() {
             overview={overview}
             isOnline={isOnline}
             onRefresh={refreshOverview}
+          />
+        ) : activeSection === 'attendance' ? (
+          <AttendanceView
+            token={session.token}
+            companyId={overview.company.id}
+            overview={overview}
+            isOnline={isOnline}
           />
         ) : activeSection === 'account' ? (
           <AccountView session={session} overview={overview} />

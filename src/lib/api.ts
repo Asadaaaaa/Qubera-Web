@@ -391,3 +391,303 @@ export function formatIdr(amount: number): string {
     maximumFractionDigits: 0
   }).format(amount);
 }
+
+// ---------------------------------------------------------------------------
+// v1.0.1 HR Attendance
+// ---------------------------------------------------------------------------
+
+export interface LocationIpItem {
+  id: string;
+  branchLocationId: string;
+  ipAddress: string;
+  label: string | null;
+  createdAt: string;
+}
+
+export interface AttendanceLocationItem {
+  id: string;
+  companyId: string;
+  branchId: string;
+  branchName: string;
+  branchCode: string;
+  name: string;
+  latitude: number;
+  longitude: number;
+  radiusMeters: number;
+  requirePhoto: boolean;
+  requireQr: boolean;
+  requireWifi: boolean;
+  isActive: boolean;
+  createdAt: string;
+  ips: LocationIpItem[];
+}
+
+export interface ShiftItem {
+  id: string;
+  companyId: string;
+  name: string;
+  code: string;
+  startTime: string;
+  endTime: string;
+  graceMinutes: number;
+  isOvernight: boolean;
+  isActive: boolean;
+  createdAt: string;
+}
+
+export interface AttendanceRecordItem {
+  id: string;
+  workDate: string;
+  status: string;
+  employeeId: string;
+  employeeCode: string;
+  employeeName: string;
+  employeeUsername: string;
+  employeePhotoUrl: string | null;
+  locationName: string | null;
+  branchName: string | null;
+  shiftName: string | null;
+  clockInAt: string | null;
+  clockOutAt: string | null;
+  clockInLat: number | null;
+  clockInLng: number | null;
+  clockInDistanceMeters: number | null;
+  clockInWithinRadius: boolean | null;
+  clockInPhotoUrl: string | null;
+  clockInReason: string | null;
+  clockInQrVerified: boolean | null;
+  clockInWifiVerified: boolean | null;
+  clockOutDistanceMeters: number | null;
+  clockOutWithinRadius: boolean | null;
+  clockOutPhotoUrl: string | null;
+  clockOutReason: string | null;
+}
+
+export interface AttendanceApprovalItem {
+  id: string;
+  attendanceId: string;
+  type: string;
+  status: string;
+  reason: string;
+  photoUrl: string | null;
+  reviewerNote: string | null;
+  decidedAt: string | null;
+  createdAt: string;
+  employeeId: string;
+  employeeCode: string;
+  employeeName: string;
+  employeeUsername: string;
+  employeePhotoUrl: string | null;
+  workDate: string;
+  clockInAt: string | null;
+  clockInDistanceMeters: number | null;
+  locationName: string | null;
+}
+
+export interface TodayAttendanceSummary {
+  id: string;
+  workDate: string;
+  status: string;
+  branchLocationId: string | null;
+  shiftId: string | null;
+  clockInAt: string | null;
+  clockOutAt: string | null;
+  clockInWithinRadius: boolean | null;
+  clockInDistanceMeters: number | null;
+}
+
+export interface AttendanceOverviewData {
+  today: string;
+  todayAttendance: TodayAttendanceSummary | null;
+  locations: AttendanceLocationItem[];
+  shifts: ShiftItem[];
+  records: AttendanceRecordItem[];
+  approvals: AttendanceApprovalItem[];
+}
+
+export interface LocationQrData {
+  locationId: string;
+  locationName: string;
+  token: string;
+  expiresAt: string;
+  windowSeconds: number;
+}
+
+export async function apiFetchAttendanceOverview(
+  token: string,
+  companyId: string
+): Promise<AttendanceOverviewData> {
+  const res = await fetch(`${API_BASE_URL}/attendance/overview`, {
+    headers: tenantHeaders(token, companyId)
+  });
+  const json = await res.json();
+  if (res.status === 401) {
+    throw new UnauthorizedError(json?.message ?? 'Session expired. Please sign in again.');
+  }
+  if (!res.ok) {
+    throw new Error(json?.message ?? 'Failed to load attendance data');
+  }
+  return json.data as AttendanceOverviewData;
+}
+
+export async function apiCreateAttendanceLocation(
+  token: string,
+  companyId: string,
+  payload: {
+    branchId: string;
+    name: string;
+    latitude: number;
+    longitude: number;
+    radiusMeters: number;
+    requirePhoto: boolean;
+    requireQr: boolean;
+    requireWifi: boolean;
+  }
+): Promise<void> {
+  const res = await fetch(`${API_BASE_URL}/attendance/locations`, {
+    method: 'POST',
+    headers: tenantHeaders(token, companyId, true),
+    body: JSON.stringify(payload)
+  });
+  const json = await res.json();
+  if (!res.ok) throw new Error(json?.message ?? 'Failed to create location');
+}
+
+export async function apiDeleteAttendanceLocation(
+  token: string,
+  companyId: string,
+  locationId: string
+): Promise<void> {
+  const res = await fetch(`${API_BASE_URL}/attendance/locations/${encodeURIComponent(locationId)}`, {
+    method: 'DELETE',
+    headers: tenantHeaders(token, companyId)
+  });
+  const json = await res.json();
+  if (!res.ok) throw new Error(json?.message ?? 'Failed to delete location');
+}
+
+export async function apiFetchLocationQr(
+  token: string,
+  companyId: string,
+  locationId: string
+): Promise<LocationQrData> {
+  const res = await fetch(
+    `${API_BASE_URL}/attendance/locations/${encodeURIComponent(locationId)}/qr`,
+    { headers: tenantHeaders(token, companyId) }
+  );
+  const json = await res.json();
+  if (!res.ok) throw new Error(json?.message ?? 'Failed to generate QR token');
+  return json.data as LocationQrData;
+}
+
+export async function apiAddLocationIp(
+  token: string,
+  companyId: string,
+  locationId: string,
+  payload: { ipAddress: string; label?: string }
+): Promise<void> {
+  const res = await fetch(
+    `${API_BASE_URL}/attendance/locations/${encodeURIComponent(locationId)}/ips`,
+    {
+      method: 'POST',
+      headers: tenantHeaders(token, companyId, true),
+      body: JSON.stringify(payload)
+    }
+  );
+  const json = await res.json();
+  if (!res.ok) throw new Error(json?.message ?? 'Failed to add WiFi IP');
+}
+
+export async function apiDeleteLocationIp(
+  token: string,
+  companyId: string,
+  ipId: string
+): Promise<void> {
+  const res = await fetch(`${API_BASE_URL}/attendance/locations/ips/${encodeURIComponent(ipId)}`, {
+    method: 'DELETE',
+    headers: tenantHeaders(token, companyId)
+  });
+  const json = await res.json();
+  if (!res.ok) throw new Error(json?.message ?? 'Failed to remove WiFi IP');
+}
+
+export async function apiCreateShift(
+  token: string,
+  companyId: string,
+  payload: {
+    name: string;
+    code: string;
+    startTime: string;
+    endTime: string;
+    graceMinutes: number;
+    isOvernight?: boolean;
+  }
+): Promise<void> {
+  const res = await fetch(`${API_BASE_URL}/attendance/shifts`, {
+    method: 'POST',
+    headers: tenantHeaders(token, companyId, true),
+    body: JSON.stringify(payload)
+  });
+  const json = await res.json();
+  if (!res.ok) throw new Error(json?.message ?? 'Failed to create shift');
+}
+
+export async function apiDeleteShift(
+  token: string,
+  companyId: string,
+  shiftId: string
+): Promise<void> {
+  const res = await fetch(`${API_BASE_URL}/attendance/shifts/${encodeURIComponent(shiftId)}`, {
+    method: 'DELETE',
+    headers: tenantHeaders(token, companyId)
+  });
+  const json = await res.json();
+  if (!res.ok) throw new Error(json?.message ?? 'Failed to delete shift');
+}
+
+export async function apiClockAction(
+  token: string,
+  companyId: string,
+  action: 'in' | 'out',
+  payload: {
+    branchLocationId: string;
+    latitude: number;
+    longitude: number;
+    shiftId?: string;
+    qrToken?: string;
+    photoUrl?: string;
+    reason?: string;
+  }
+): Promise<{ withinRadius: boolean; distanceMeters: number; status?: string }> {
+  const endpoint = action === 'in' ? 'clock-in' : 'clock-out';
+  const res = await fetch(`${API_BASE_URL}/attendance/${endpoint}`, {
+    method: 'POST',
+    headers: tenantHeaders(token, companyId, true),
+    body: JSON.stringify(payload)
+  });
+  const json = await res.json();
+  if (!res.ok) throw new Error(json?.message ?? `Failed to clock ${action}`);
+  return {
+    withinRadius: Boolean(json.data?.withinRadius),
+    distanceMeters: Number(json.data?.distanceMeters ?? 0),
+    status: json.data?.attendance?.status
+  };
+}
+
+export async function apiDecideApproval(
+  token: string,
+  companyId: string,
+  approvalId: string,
+  payload: { decision: 'approved' | 'rejected'; note?: string }
+): Promise<void> {
+  const res = await fetch(
+    `${API_BASE_URL}/attendance/approvals/${encodeURIComponent(approvalId)}/decision`,
+    {
+      method: 'POST',
+      headers: tenantHeaders(token, companyId, true),
+      body: JSON.stringify(payload)
+    }
+  );
+  const json = await res.json();
+  if (!res.ok) throw new Error(json?.message ?? 'Failed to submit decision');
+}
