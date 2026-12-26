@@ -218,11 +218,11 @@ export function OverviewView({ overview }: OverviewViewProps) {
   );
 
   return (
-    <div className="flex flex-col gap-5 py-5">
+    <div className="flex w-full min-w-0 flex-col gap-5 p-4 lg:p-6">
       <SectionCards overview={overview} />
       <AttendanceChart />
 
-      <div className="px-4 lg:px-6">
+      <div className="min-w-0">
         <Card>
           <CardHeader>
             <CardTitle className="text-base">{t('overview.tableTitle')}</CardTitle>

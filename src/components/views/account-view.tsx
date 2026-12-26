@@ -120,7 +120,7 @@ export function AccountView({
   const monthlyTotal = billedSeats * 15000;
 
   return (
-    <div className="flex flex-col gap-5 p-4 lg:p-6 max-w-5xl">
+    <div className="flex w-full min-w-0 flex-col gap-5 p-4 lg:p-6">
       <div className="space-y-0.5">
         <h2 className="text-base font-semibold flex items-center gap-2">
           <BadgeCheck className="size-4" />

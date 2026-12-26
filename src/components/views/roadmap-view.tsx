@@ -87,7 +87,7 @@ export function RoadmapView({ section, overview }: RoadmapViewProps) {
     const total = billedSeats * 15000;
 
     return (
-      <div className="grid gap-5 p-4 lg:p-6 max-w-3xl">
+      <div className="grid w-full min-w-0 gap-5 p-4 lg:p-6">
         <Card>
           <CardHeader>
             <div className="flex items-center justify-between gap-2">
@@ -132,7 +132,7 @@ export function RoadmapView({ section, overview }: RoadmapViewProps) {
   const Icon = meta.icon;
 
   return (
-    <div className="p-4 lg:p-6 max-w-3xl">
+    <div className="w-full min-w-0 p-4 lg:p-6">
       <Card>
         <CardHeader>
           <div className="flex items-center justify-between gap-2">

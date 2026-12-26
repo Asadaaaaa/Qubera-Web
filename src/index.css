@@ -116,6 +116,7 @@
 @layer base {
   html {
     scroll-behavior: smooth;
+    scrollbar-gutter: stable;
     font-family: 'Inter', system-ui, -apple-system, sans-serif;
   }
   * {

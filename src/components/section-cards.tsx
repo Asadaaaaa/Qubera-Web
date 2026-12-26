@@ -23,7 +23,7 @@ export function SectionCards({ overview }: SectionCardsProps) {
   const pendingInvitations = overview.invitations.filter((i) => i.status === 'pending').length;
 
   return (
-    <div className="grid grid-cols-2 gap-2.5 px-4 sm:gap-4 lg:px-6 xl:grid-cols-4">
+    <div className="grid grid-cols-2 gap-2.5 sm:gap-4 xl:grid-cols-4">
       <Card className="gap-1.5 py-3 sm:gap-3 sm:py-4">
         <CardHeader className="flex flex-col gap-0.5 px-3 sm:grid sm:px-5 sm:gap-1">
           <CardDescription className="truncate text-[11px] sm:text-xs">

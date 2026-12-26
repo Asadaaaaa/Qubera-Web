@@ -226,7 +226,7 @@ export function BranchesView({
   );
 
   return (
-    <div className="flex flex-col gap-5 p-4 lg:p-6">
+    <div className="flex w-full min-w-0 flex-col gap-5 p-4 lg:p-6">
       <Card>
         <CardHeader className="space-y-1">
           <CardTitle className="text-base flex items-center gap-2">

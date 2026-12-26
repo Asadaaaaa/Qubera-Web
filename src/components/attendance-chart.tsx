@@ -68,7 +68,7 @@ export function AttendanceChart() {
   }, [range, locale]);
 
   return (
-    <Card className="mx-4 lg:mx-6">
+    <Card>
       <CardHeader className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <div className="flex items-center gap-2">
