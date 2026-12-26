@@ -900,8 +900,7 @@ export function LandingPage({ isAuthenticated, onNavigate }: LandingPageProps) {
                     t('landing.pricingFeature2'),
                     t('landing.pricingFeature3'),
                     t('landing.pricingFeature4'),
-                    t('landing.pricingFeature5'),
-                    t('landing.pricingFeature6')
+                    t('landing.pricingFeature5')
                   ].map((item) => (
                     <li key={item} className="flex items-start gap-2.5 text-xs text-foreground/90">
                       <span className="mt-0.5 flex size-4 shrink-0 items-center justify-center rounded-full bg-secondary text-secondary-foreground">
