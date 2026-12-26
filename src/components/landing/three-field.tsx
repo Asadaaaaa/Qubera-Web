@@ -17,9 +17,13 @@ const VERTEX_SHADER = `
 `;
 
 /**
- * Pure monochrome topographic contour field (Vercel aesthetic).
- * Uses domain-warped trigonometric waves rendered as razor-sharp anti-aliased
- * silver contour ribbons that ripple softly with cursor & scroll position.
+ * Pure monochrome flowing horizontal wave ribbons (Three.js GLSL).
+ * Renders 20 razor-sharp anti-aliased parallel horizontal sine waves with:
+ * - continuous traveling wave motion
+ * - subtle traveling light sheen along crests
+ * - smooth cursor displacement
+ * - scroll-linked phase & parallax drift
+ * Zero cellular/topographic blobs — strictly clean parallel horizontal waves.
  */
 const FRAGMENT_SHADER = `
   precision highp float;
@@ -29,44 +33,65 @@ const FRAGMENT_SHADER = `
   uniform float uIsDark;
   uniform vec2 uResolution;
   uniform vec2 uMouse;
+  uniform float uFlip;
 
   varying vec2 vUv;
 
-  float field(vec2 p, float t) {
-    float wave = 0.0;
-    wave += sin(p.x * 1.45 + t * 0.45 + cos(p.y * 1.15 - t * 0.28) * 1.4);
-    wave += cos(p.y * 1.85 - t * 0.34 + sin(p.x * 0.9 + t * 0.22) * 1.15) * 0.65;
-    wave += sin((p.x + p.y) * 1.1 + t * 0.2) * 0.35;
-    return wave;
-  }
-
   void main() {
-    vec2 aspect = vec2(uResolution.x / max(uResolution.y, 1.0), 1.0);
-    vec2 p = (vUv - 0.5) * aspect * 3.1;
+    vec2 uv = vUv;
+    float x = mix(uv.x, 1.0 - uv.x, uFlip);
+    float y = uv.y;
 
-    // Gentle scroll depth drift
-    p.y -= uScroll * 0.85;
+    // Gentle cursor influence (vertical lift near pointer)
+    float dx = uv.x - uMouse.x;
+    float dy = uv.y - uMouse.y;
+    float distSq = dx * dx + dy * dy;
+    float cursorPull = exp(-distSq * 7.5) * 0.045 * sin(uTime * 1.4 - sqrt(distSq) * 8.0);
 
-    // Soft organic ripple following cursor
-    vec2 m = (uMouse - 0.5) * aspect * 3.1;
-    float dMouse = length(p - vec2(m.x, m.y - uScroll * 0.85));
-    float ripple = exp(-dMouse * 1.35) * 0.42 * sin(dMouse * 5.0 - uTime * 2.2);
-    p += normalize(p - m + 0.001) * ripple * 0.25;
+    float accum = 0.0;
+    const int LINE_COUNT = 20;
 
-    float v = field(p, uTime);
-    float density = 4.6;
-    float contour = abs(fract(v * density) - 0.5);
-    float line = 1.0 - smoothstep(0.012, 0.055, contour);
+    for (int i = 0; i < LINE_COUNT; i++) {
+      float fi = float(i);
+      float t = fi / float(LINE_COUNT - 1);
 
-    // Subtle radial edge vignette so lines dissolve cleanly into canvas
-    float radial = smoothstep(1.38, 0.22, length((vUv - vec2(0.5, 0.48)) * vec2(1.15, 1.35)));
-    float alpha = line * radial * mix(0.14, 0.22, uIsDark);
+      // Base vertical band spanning cleanly across the section
+      float yBase = mix(0.06, 0.90, t);
 
-    // Atmospheric monochrome core sheen
-    float sheen = smoothstep(1.05, 0.0, length((vUv - vec2(0.5, 0.12)) * vec2(1.1, 1.8)));
-    alpha += sheen * mix(0.025, 0.055, uIsDark);
+      // Smooth parallel horizontal traveling wave with subtle fan/ribbon spread
+      float phase = t * 1.9 + uScroll * 1.35;
+      float wave1 = sin(x * 4.4 - uTime * 0.55 + phase) * (0.065 + sin(t * 3.14159) * 0.045);
+      float wave2 = cos(x * 2.15 + uTime * 0.34 - phase * 0.65) * 0.032;
+      float wave3 = sin(x * 7.2 - uTime * 0.25 + fi * 0.18) * 0.008;
 
-    vec3 ink = mix(vec3(0.05, 0.05, 0.06), vec3(0.96, 0.96, 0.98), uIsDark);
+      // Diagonal ribbon sweep matching the classic flowing horizontal curve silhouette
+      float sweep = (x - 0.5) * mix(0.22, -0.14, t);
+      float yLine = yBase + wave1 + wave2 + wave3 + sweep + cursorPull * (0.4 + sin(t * 3.14159) * 0.6);
+
+      // Pixel-sharp anti-aliased horizontal stroke
+      float d = abs(y - yLine);
+      float thickness = 0.0018 + sin(t * 3.14159) * 0.0007;
+      float feather = 0.0022;
+      float stroke = 1.0 - smoothstep(thickness, thickness + feather, d);
+
+      // Stronger opacity in middle ribbons, tapering softly at top & bottom
+      float bandWeight = 0.24 + sin(t * 3.14159) * 0.76;
+
+      // Subtle traveling shimmer gliding horizontally along the wave ribbon
+      float shimmerPos = fract(uTime * 0.10 - t * 0.045);
+      float shimmer = exp(-pow((x - shimmerPos) * 5.2, 2.0)) * 0.45;
+
+      accum += stroke * bandWeight * (0.72 + shimmer);
+    }
+
+    // Soft horizontal & vertical edge fades so ribbons dissolve into the background
+    float edgeX = smoothstep(0.0, 0.14, uv.x) * smoothstep(1.0, 0.86, uv.x);
+    float edgeY = smoothstep(0.0, 0.14, uv.y) * smoothstep(1.0, 0.84, uv.y);
+
+    float alpha = clamp(accum, 0.0, 1.0) * edgeX * edgeY * mix(0.24, 0.34, uIsDark);
+
+    // Pure Vercel monochrome ink (silver/white on obsidian, soft slate on light)
+    vec3 ink = mix(vec3(0.08, 0.08, 0.10), vec3(0.95, 0.95, 0.98), uIsDark);
     gl_FragColor = vec4(ink, alpha);
   }
 `;
@@ -98,7 +123,7 @@ export function ThreeField({ theme, variant = 'hero', className = '' }: ThreeFie
       return;
     }
 
-    const dpr = Math.min(window.devicePixelRatio || 1, 1.75);
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
     renderer.setPixelRatio(dpr);
     renderer.setClearColor(0x000000, 0);
 
@@ -106,10 +131,13 @@ export function ThreeField({ theme, variant = 'hero', className = '' }: ThreeFie
     const camera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
 
     const uniforms = {
-      uTime: { value: variant === 'wordmark' ? 12.0 : 0.0 },
+      uTime: { value: variant === 'wordmark' ? 6.0 : 0.0 },
       uScroll: { value: 0.0 },
       uIsDark: { value: theme === 'dark' ? 1.0 : 0.0 },
-      uResolution: { value: new THREE.Vector2(container.clientWidth || 1280, container.clientHeight || 720) },
+      uFlip: { value: variant === 'wordmark' ? 1.0 : 0.0 },
+      uResolution: {
+        value: new THREE.Vector2(container.clientWidth || 1280, container.clientHeight || 720)
+      },
       uMouse: { value: new THREE.Vector2(0.5, 0.5) }
     };
 
@@ -152,10 +180,10 @@ export function ThreeField({ theme, variant = 'hero', className = '' }: ThreeFie
     const clock = new THREE.Clock();
     const renderLoop = () => {
       const elapsed = clock.getElapsedTime();
-      uniforms.uTime.value = (variant === 'wordmark' ? 12.0 : 0.0) + elapsed * 0.72;
+      uniforms.uTime.value = (variant === 'wordmark' ? 6.0 : 0.0) + elapsed;
       uniforms.uScroll.value = window.scrollY / Math.max(window.innerHeight, 1);
-      uniforms.uMouse.value.x += (targetMouse.x - uniforms.uMouse.value.x) * 0.05;
-      uniforms.uMouse.value.y += (targetMouse.y - uniforms.uMouse.value.y) * 0.05;
+      uniforms.uMouse.value.x += (targetMouse.x - uniforms.uMouse.value.x) * 0.06;
+      uniforms.uMouse.value.y += (targetMouse.y - uniforms.uMouse.value.y) * 0.06;
       renderer.render(scene, camera);
       rafId = requestAnimationFrame(renderLoop);
     };
@@ -175,7 +203,6 @@ export function ThreeField({ theme, variant = 'hero', className = '' }: ThreeFie
     };
   }, [variant]);
 
-  // Smoothly update dark/light polarity without recreating WebGL context
   useEffect(() => {
     if (materialRef.current?.uniforms.uIsDark) {
       materialRef.current.uniforms.uIsDark.value = theme === 'dark' ? 1.0 : 0.0;
