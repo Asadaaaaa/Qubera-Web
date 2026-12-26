@@ -32,10 +32,9 @@ import {
   ChevronRight,
   ChevronsLeft,
   ChevronsRight,
-  ListFilter,
   MoreHorizontal,
   Search,
-  X
+  SlidersHorizontal
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import {
@@ -302,7 +301,7 @@ export function DataTable<TData extends RowData>({
   columns,
   data,
   searchPlaceholder,
-  filters = [],
+  filters: _filters,
   actionBar,
   showToolbar = true,
   showPagination = true,
@@ -352,37 +351,12 @@ export function DataTable<TData extends RowData>({
     onPaginationChange: setPagination
   });
 
+  const visibleColumns = table.getAllLeafColumns().filter((col) => col.getCanHide());
   const rows = table.getRowModel().rows;
   const totalFiltered = table.getRowCount();
   const pageCount = Math.max(1, table.getPageCount());
   const currentPage = table.state.pagination.pageIndex + 1;
   const currentPageSize = table.state.pagination.pageSize;
-
-  const activeFilterCount = columnFilters.reduce((sum, entry) => {
-    return sum + (Array.isArray(entry.value) ? entry.value.length : entry.value ? 1 : 0);
-  }, 0);
-
-  function getSelectedValues(columnId: string): string[] {
-    const found = columnFilters.find((f) => f.id === columnId);
-    return Array.isArray(found?.value) ? (found.value as string[]) : [];
-  }
-
-  function toggleFilterValue(columnId: string, value: string) {
-    const current = getSelectedValues(columnId);
-    const next = current.includes(value)
-      ? current.filter((v) => v !== value)
-      : [...current, value];
-    setColumnFilters((prev) => {
-      const rest = prev.filter((f) => f.id !== columnId);
-      return next.length > 0 ? [...rest, { id: columnId, value: next }] : rest;
-    });
-    setPagination((prev) => ({ ...prev, pageIndex: 0 }));
-  }
-
-  function clearAllFilters() {
-    setColumnFilters([]);
-    setPagination((prev) => ({ ...prev, pageIndex: 0 }));
-  }
 
   function handleRowClick(e: MouseEvent<HTMLTableRowElement>, rowData: TData) {
     if (!onRowClick || isInteractiveClickTarget(e.target)) return;
@@ -417,71 +391,42 @@ export function DataTable<TData extends RowData>({
             />
           </div>
 
-          <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-              <Button
-                type="button"
-                variant="outline"
-                size="icon"
-                className="relative size-8 shrink-0"
-                aria-label={t('table.filter')}
-                title={t('table.filter')}
-              >
-                <ListFilter className="size-3.5" />
-                {activeFilterCount > 0 && (
-                  <span className="absolute -right-1 -top-1 flex size-4 items-center justify-center rounded-full bg-primary text-[10px] font-medium leading-none text-primary-foreground tabular-nums">
-                    {activeFilterCount}
-                  </span>
-                )}
-              </Button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="start" className="max-h-80 w-56 overflow-y-auto">
-              {filters.length === 0 ? (
-                <div className="px-3 py-4 text-center text-xs text-muted-foreground">
-                  {t('table.noFilters')}
-                </div>
-              ) : (
-                filters.map((group, idx) => {
-                  const selected = getSelectedValues(group.id);
+          {visibleColumns.length > 0 && (
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="icon"
+                  className="size-8 shrink-0"
+                  aria-label={t('table.toggleColumns')}
+                  title={t('table.toggleColumns')}
+                >
+                  <SlidersHorizontal className="size-3.5" />
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="start" className="w-44">
+                <DropdownMenuLabel className="text-xs font-medium">
+                  {t('table.toggleColumns')}
+                </DropdownMenuLabel>
+                <DropdownMenuSeparator />
+                {visibleColumns.map((column) => {
+                  const label = column.columnDef.meta?.label ?? column.id;
                   return (
-                    <Fragment key={group.id}>
-                      {idx > 0 && <DropdownMenuSeparator />}
-                      <DropdownMenuLabel className="text-[11px] font-medium text-muted-foreground">
-                        {group.label}
-                      </DropdownMenuLabel>
-                      {group.options.length === 0 ? (
-                        <div className="px-2 py-1.5 text-xs text-muted-foreground">—</div>
-                      ) : (
-                        group.options.map((opt) => (
-                          <DropdownMenuCheckboxItem
-                            key={`${group.id}-${opt.value}`}
-                            checked={selected.includes(opt.value)}
-                            onSelect={(e) => e.preventDefault()}
-                            onCheckedChange={() => toggleFilterValue(group.id, opt.value)}
-                            className="cursor-pointer text-xs"
-                          >
-                            {opt.label}
-                          </DropdownMenuCheckboxItem>
-                        ))
-                      )}
-                    </Fragment>
+                    <DropdownMenuCheckboxItem
+                      key={column.id}
+                      checked={column.getIsVisible()}
+                      onSelect={(e) => e.preventDefault()}
+                      onCheckedChange={(value) => column.toggleVisibility(Boolean(value))}
+                      className="cursor-pointer text-xs"
+                    >
+                      {label}
+                    </DropdownMenuCheckboxItem>
                   );
-                })
-              )}
-              {activeFilterCount > 0 && (
-                <>
-                  <DropdownMenuSeparator />
-                  <DropdownMenuItem
-                    onSelect={clearAllFilters}
-                    className="cursor-pointer justify-center gap-1.5 text-xs text-muted-foreground"
-                  >
-                    <X className="size-3.5" />
-                    <span>{t('table.clearFilters')}</span>
-                  </DropdownMenuItem>
-                </>
-              )}
-            </DropdownMenuContent>
-          </DropdownMenu>
+                })}
+              </DropdownMenuContent>
+            </DropdownMenu>
+          )}
         </div>
       )}
 
