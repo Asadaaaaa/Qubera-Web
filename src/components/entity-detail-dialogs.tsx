@@ -1,4 +1,4 @@
-import { Copy, GitBranch, Trash2 } from 'lucide-react';
+import { Copy, GitBranch, KeyRound, Trash2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Badge } from '@/components/ui/badge';
@@ -11,7 +11,7 @@ import {
   DialogHeader,
   DialogTitle
 } from '@/components/ui/dialog';
-import type { BranchItem, EmployeeItem } from '@/lib/api';
+import type { BranchItem, EmployeeItem, PermissionCatalogItem, RoleItem } from '@/lib/api';
 import { useI18n } from '@/lib/i18n';
 
 export function getInitials(name: string): string {
@@ -272,6 +272,98 @@ export function BranchDetailDialog({
                       { day: '2-digit', month: 'short', year: 'numeric' }
                     )}
                   </p>
+                </div>
+              </div>
+            </div>
+
+            <DialogFooter className="pt-1.5">
+              <Button type="button" size="sm" onClick={onClose}>
+                {t('common.done')}
+              </Button>
+            </DialogFooter>
+          </>
+        )}
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+interface RoleDetailDialogProps {
+  role: RoleItem | null;
+  permissionCatalog: PermissionCatalogItem[];
+  onClose: () => void;
+}
+
+export function RoleDetailDialog({
+  role,
+  permissionCatalog,
+  onClose
+}: RoleDetailDialogProps) {
+  const { t } = useI18n();
+  const catalogByKey = new Map(permissionCatalog.map((p) => [p.key, p]));
+
+  return (
+    <Dialog
+      open={Boolean(role)}
+      onOpenChange={(v) => {
+        if (!v) onClose();
+      }}
+    >
+      <DialogContent className="sm:max-w-md">
+        {role && (
+          <>
+            <DialogHeader className="gap-1 pr-6 text-left">
+              <DialogTitle className="text-base">{t('roles.detailTitle')}</DialogTitle>
+              <DialogDescription className="text-xs">
+                {t('roles.detailDesc', { name: role.name })}
+              </DialogDescription>
+            </DialogHeader>
+
+            <div className="space-y-3 pt-1">
+              <div className="flex items-center gap-3 rounded-lg border border-border bg-muted/40 p-3">
+                <div className="flex size-10 shrink-0 items-center justify-center rounded-md bg-secondary text-secondary-foreground">
+                  <KeyRound className="size-4" />
+                </div>
+                <div className="min-w-0 flex-1">
+                  <p className="truncate text-sm font-semibold">{role.name}</p>
+                  <p className="font-mono text-xs text-muted-foreground">{role.slug}</p>
+                </div>
+                <Badge
+                  variant={role.isSystem ? 'secondary' : 'default'}
+                  className="shrink-0 text-[10px]"
+                >
+                  {role.isSystem ? t('common.system') : t('common.custom')}
+                </Badge>
+              </div>
+
+              {role.description && (
+                <div className="rounded-md border border-border p-2.5 text-xs">
+                  <p className="text-[11px] text-muted-foreground">{t('roles.colDescription')}</p>
+                  <p className="mt-0.5 leading-relaxed">{role.description}</p>
+                </div>
+              )}
+
+              <div className="space-y-1.5">
+                <p className="text-xs font-medium">
+                  {t('roles.detailPermissions', { count: role.permissions.length })}
+                </p>
+                <div className="max-h-56 space-y-1.5 overflow-y-auto rounded-md border border-border p-2.5">
+                  {role.permissions.map((permKey) => {
+                    const meta = catalogByKey.get(permKey);
+                    return (
+                      <div
+                        key={permKey}
+                        className="rounded border border-border/70 bg-muted/25 px-2.5 py-1.5 text-xs"
+                      >
+                        <p className="font-mono font-medium">{permKey}</p>
+                        {meta?.description && (
+                          <p className="mt-0.5 text-[11px] text-muted-foreground leading-snug">
+                            {meta.description}
+                          </p>
+                        )}
+                      </div>
+                    );
+                  })}
                 </div>
               </div>
             </div>
