@@ -26,7 +26,7 @@ import {
 import { formatIdr, type SessionData, type TenantOverviewData } from '@/lib/api';
 import { useI18n, type TranslationKey } from '@/lib/i18n';
 
-export type AccountTab = 'account' | 'subscription' | 'invoices' | 'preferences' | 'security';
+export type AccountTab = 'account' | 'subscription' | 'preferences' | 'security';
 
 interface AccountViewProps {
   session: SessionData;
@@ -42,7 +42,6 @@ const accountNavItems: Array<{
 }> = [
   { id: 'account', labelKey: 'account.navAccount', icon: User },
   { id: 'subscription', labelKey: 'account.navSubscription', icon: CreditCard },
-  { id: 'invoices', labelKey: 'account.navInvoices', icon: FileText, badge: 'P1' },
   { id: 'preferences', labelKey: 'account.navPreferences', icon: SlidersHorizontal },
   { id: 'security', labelKey: 'account.navSecurity', icon: ShieldCheck }
 ];
@@ -175,86 +174,89 @@ export function AccountView({
           )}
 
           {activeTab === 'subscription' && (
-            <Card>
-              <CardHeader>
-                <div className="flex items-center justify-between gap-2">
-                  <CardTitle className="text-sm flex items-center gap-2">
-                    <CreditCard className="size-4" />
-                    {t('billing.title')}
-                  </CardTitle>
-                  <Badge variant="secondary" className="uppercase text-[10px]">
-                    {overview.company.subscriptionStatus}
-                  </Badge>
-                </div>
-                <CardDescription>{t('billing.desc')}</CardDescription>
-              </CardHeader>
-              <CardContent className="space-y-4">
-                <div className="grid sm:grid-cols-3 gap-3">
-                  <div className="rounded-lg border border-border p-3.5">
-                    <p className="text-xs text-muted-foreground">{t('billing.billableStaff')}</p>
-                    <p className="text-2xl font-semibold tabular-nums mt-1">{activeSeats}</p>
+            <>
+              <Card>
+                <CardHeader>
+                  <div className="flex items-center justify-between gap-2">
+                    <CardTitle className="text-sm flex items-center gap-2">
+                      <CreditCard className="size-4" />
+                      {t('billing.title')}
+                    </CardTitle>
+                    <Badge variant="secondary" className="uppercase text-[10px]">
+                      {overview.company.subscriptionStatus}
+                    </Badge>
                   </div>
-                  <div className="rounded-lg border border-border p-3.5">
-                    <p className="text-xs text-muted-foreground">{t('billing.billedSeats')}</p>
-                    <p className="text-2xl font-semibold tabular-nums mt-1">{billedSeats}</p>
+                  <CardDescription>{t('billing.desc')}</CardDescription>
+                </CardHeader>
+                <CardContent className="space-y-4">
+                  <div className="grid sm:grid-cols-3 gap-3">
+                    <div className="rounded-lg border border-border p-3.5">
+                      <p className="text-xs text-muted-foreground">{t('billing.billableStaff')}</p>
+                      <p className="text-2xl font-semibold tabular-nums mt-1">{activeSeats}</p>
+                    </div>
+                    <div className="rounded-lg border border-border p-3.5">
+                      <p className="text-xs text-muted-foreground">{t('billing.billedSeats')}</p>
+                      <p className="text-2xl font-semibold tabular-nums mt-1">{billedSeats}</p>
+                    </div>
+                    <div className="rounded-lg border border-border p-3.5">
+                      <p className="text-xs text-muted-foreground">{t('billing.estTotal')}</p>
+                      <p className="text-2xl font-semibold tabular-nums mt-1">
+                        {formatIdr(monthlyTotal)}
+                      </p>
+                    </div>
                   </div>
-                  <div className="rounded-lg border border-border p-3.5">
-                    <p className="text-xs text-muted-foreground">{t('billing.estTotal')}</p>
-                    <p className="text-2xl font-semibold tabular-nums mt-1">
-                      {formatIdr(monthlyTotal)}
-                    </p>
+                  <div className="rounded-lg bg-muted/50 border border-border p-3.5 text-xs text-muted-foreground space-y-1">
+                    <p className="font-medium text-foreground">{t('billing.midtransTitle')}</p>
+                    <p>{t('billing.midtrans1')}</p>
+                    <p>{t('billing.midtrans2')}</p>
+                    <p>{t('billing.midtrans3')}</p>
                   </div>
-                </div>
-                <div className="rounded-lg bg-muted/50 border border-border p-3.5 text-xs text-muted-foreground space-y-1">
-                  <p className="font-medium text-foreground">{t('billing.midtransTitle')}</p>
-                  <p>{t('billing.midtrans1')}</p>
-                  <p>{t('billing.midtrans2')}</p>
-                  <p>{t('billing.midtrans3')}</p>
-                </div>
-              </CardContent>
-            </Card>
-          )}
+                </CardContent>
+              </Card>
 
-          {activeTab === 'invoices' && (
-            <Card>
-              <CardHeader>
-                <div className="flex items-center justify-between gap-2">
-                  <CardTitle className="text-sm flex items-center gap-2">
-                    <FileText className="size-4" />
-                    {t('account.invoicesTitle')}
-                  </CardTitle>
-                  <Badge variant="outline" className="text-[10px]">
-                    {t('roadmap.p1Badge')}
-                  </Badge>
-                </div>
-                <CardDescription>{t('account.invoicesDesc')}</CardDescription>
-              </CardHeader>
-              <CardContent>
-                <div className="rounded-md border border-border overflow-hidden">
-                  <Table>
-                    <TableHeader>
-                      <TableRow>
-                        <TableHead>{t('account.invoicesColNumber')}</TableHead>
-                        <TableHead>{t('account.invoicesColPeriod')}</TableHead>
-                        <TableHead>{t('account.invoicesColSeats')}</TableHead>
-                        <TableHead>{t('account.invoicesColTotal')}</TableHead>
-                        <TableHead>{t('account.invoicesColStatus')}</TableHead>
-                      </TableRow>
-                    </TableHeader>
-                    <TableBody>
-                      <TableRow>
-                        <TableCell colSpan={5} className="whitespace-normal text-center py-10 px-4 space-y-1">
-                          <p className="text-xs font-medium">{t('account.invoicesEmptyTitle')}</p>
-                          <p className="text-[11px] text-muted-foreground">
-                            {t('account.invoicesEmptyDesc')}
-                          </p>
-                        </TableCell>
-                      </TableRow>
-                    </TableBody>
-                  </Table>
-                </div>
-              </CardContent>
-            </Card>
+              <Card>
+                <CardHeader>
+                  <div className="flex items-center justify-between gap-2">
+                    <CardTitle className="text-sm flex items-center gap-2">
+                      <FileText className="size-4" />
+                      {t('account.invoicesTitle')}
+                    </CardTitle>
+                    <Badge variant="outline" className="text-[10px]">
+                      {t('roadmap.p1Badge')}
+                    </Badge>
+                  </div>
+                  <CardDescription>{t('account.invoicesDesc')}</CardDescription>
+                </CardHeader>
+                <CardContent>
+                  <div className="rounded-md border border-border overflow-hidden">
+                    <Table>
+                      <TableHeader>
+                        <TableRow>
+                          <TableHead>{t('account.invoicesColNumber')}</TableHead>
+                          <TableHead>{t('account.invoicesColPeriod')}</TableHead>
+                          <TableHead>{t('account.invoicesColSeats')}</TableHead>
+                          <TableHead>{t('account.invoicesColTotal')}</TableHead>
+                          <TableHead>{t('account.invoicesColStatus')}</TableHead>
+                        </TableRow>
+                      </TableHeader>
+                      <TableBody>
+                        <TableRow>
+                          <TableCell
+                            colSpan={5}
+                            className="whitespace-normal text-center py-10 px-4 space-y-1"
+                          >
+                            <p className="text-xs font-medium">{t('account.invoicesEmptyTitle')}</p>
+                            <p className="text-[11px] text-muted-foreground">
+                              {t('account.invoicesEmptyDesc')}
+                            </p>
+                          </TableCell>
+                        </TableRow>
+                      </TableBody>
+                    </Table>
+                  </div>
+                </CardContent>
+              </Card>
+            </>
           )}
 
           {activeTab === 'preferences' && (
