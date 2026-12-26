@@ -88,6 +88,7 @@ export function BranchesView({
       }),
       branchCol.accessor('timezone', {
         id: 'timezone',
+        filterFn: 'multiValue',
         meta: { label: t('common.timezone'), className: 'text-xs font-mono' },
         header: ({ column }) => (
           <DataTableColumnHeader column={column} title={t('common.timezone')} />
@@ -96,6 +97,7 @@ export function BranchesView({
       }),
       branchCol.accessor((row) => (row.isActive ? t('common.active') : t('common.inactive')), {
         id: 'status',
+        filterFn: 'multiValue',
         meta: { label: t('common.status') },
         header: ({ column }) => (
           <DataTableColumnHeader column={column} title={t('common.status')} />
@@ -225,6 +227,25 @@ export function BranchesView({
     </Dialog>
   );
 
+  const branchFilters = useMemo(() => {
+    const timezones = Array.from(new Set(overview.branches.map((b) => b.timezone)));
+    return [
+      {
+        id: 'status',
+        label: t('common.status'),
+        options: [
+          { value: t('common.active'), label: t('common.active') },
+          { value: t('common.inactive'), label: t('common.inactive') }
+        ]
+      },
+      {
+        id: 'timezone',
+        label: t('common.timezone'),
+        options: timezones.map((tz) => ({ value: tz, label: tz }))
+      }
+    ];
+  }, [overview.branches, t]);
+
   return (
     <div className="flex w-full min-w-0 flex-col gap-5 p-4 lg:p-6">
       <Card>
@@ -242,6 +263,7 @@ export function BranchesView({
             data={overview.branches}
             getRowId={(row) => row.id}
             onRowClick={(branch) => setDetailBranch(branch)}
+            filters={branchFilters}
             actionBar={addBranchAction}
             searchPlaceholder={t('table.searchPlaceholder')}
             emptyMessage={t('overview.emptyBranches')}

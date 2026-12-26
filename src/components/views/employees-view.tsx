@@ -166,6 +166,7 @@ export function EmployeesView({
       }),
       employeeCol.accessor((row) => row.branches.map((b) => b.branchName).join(', '), {
         id: 'branches',
+        filterFn: 'multiValue',
         meta: { label: t('nav.branches'), className: 'text-xs' },
         header: ({ column }) => (
           <DataTableColumnHeader column={column} title={t('nav.branches')} />
@@ -174,6 +175,7 @@ export function EmployeesView({
       }),
       employeeCol.accessor((row) => row.roles.join(', '), {
         id: 'roles',
+        filterFn: 'multiValue',
         meta: { label: t('common.roles') },
         header: ({ column }) => (
           <DataTableColumnHeader column={column} title={t('common.roles')} />
@@ -612,6 +614,22 @@ export function EmployeesView({
     </Dialog>
   );
 
+  const employeeFilters = useMemo(
+    () => [
+      {
+        id: 'roles',
+        label: t('common.roles'),
+        options: overview.roles.map((r) => ({ value: r.slug, label: r.name }))
+      },
+      {
+        id: 'branches',
+        label: t('nav.branches'),
+        options: overview.branches.map((b) => ({ value: b.name, label: b.name }))
+      }
+    ],
+    [overview.branches, overview.roles, t]
+  );
+
   return (
     <div className="flex w-full min-w-0 flex-col gap-5 p-4 lg:p-6">
       <Card>
@@ -629,6 +647,7 @@ export function EmployeesView({
             data={overview.employees}
             getRowId={(row) => row.id}
             onRowClick={(emp) => setDetailEmployee(emp)}
+            filters={employeeFilters}
             actionBar={addEmployeeAction}
             initialColumnVisibility={{ billing: false }}
             searchPlaceholder={t('common.searchEmployeesPlaceholder')}

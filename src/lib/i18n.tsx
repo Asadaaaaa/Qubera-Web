@@ -459,7 +459,10 @@ const en = {
   'table.prevPage': 'Go to previous page',
   'table.nextPage': 'Go to next page',
   'table.lastPage': 'Go to last page',
-  'table.openActions': 'Open actions'
+  'table.openActions': 'Open actions',
+  'table.filter': 'Filter',
+  'table.clearFilters': 'Reset filters',
+  'table.noFilters': 'No filters available.'
 } as const;
 
 export type TranslationKey = keyof typeof en;
@@ -919,7 +922,10 @@ const id: Record<TranslationKey, string> = {
   'table.prevPage': 'Halaman sebelumnya',
   'table.nextPage': 'Halaman berikutnya',
   'table.lastPage': 'Halaman terakhir',
-  'table.openActions': 'Buka menu aksi'
+  'table.openActions': 'Buka menu aksi',
+  'table.filter': 'Filter',
+  'table.clearFilters': 'Reset filter',
+  'table.noFilters': 'Belum ada filter tersedia.'
 };
 
 const dictionaries: Record<Locale, Record<TranslationKey, string>> = { en, id };

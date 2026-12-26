@@ -101,6 +101,7 @@ export function AccountView({
       }),
       invoiceCol.accessor('status', {
         id: 'status',
+        filterFn: 'multiValue',
         meta: { label: t('account.invoicesColStatus') },
         header: ({ column }) => (
           <DataTableColumnHeader column={column} title={t('account.invoicesColStatus')} />
@@ -292,6 +293,17 @@ export function AccountView({
                     columns={invoiceColumns}
                     data={EMPTY_INVOICES}
                     getRowId={(row) => row.id}
+                    filters={[
+                      {
+                        id: 'status',
+                        label: t('account.invoicesColStatus'),
+                        options: [
+                          { value: 'paid', label: 'Paid' },
+                          { value: 'pending', label: 'Pending' },
+                          { value: 'overdue', label: 'Overdue' }
+                        ]
+                      }
+                    ]}
                     searchPlaceholder={t('table.searchPlaceholder')}
                     emptyMessage={
                       <div className="space-y-1">

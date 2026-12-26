@@ -68,6 +68,7 @@ export function RolesView({ token, companyId, overview, isOnline, onRefresh }: R
         (row) => (row.isSystem ? t('common.system') : overview.company.name),
         {
           id: 'createdBy',
+          filterFn: 'multiValue',
           meta: { label: t('roles.colCreatedBy'), className: 'text-xs text-muted-foreground' },
           header: ({ column }) => (
             <DataTableColumnHeader column={column} title={t('roles.colCreatedBy')} />
@@ -250,6 +251,20 @@ export function RolesView({ token, companyId, overview, isOnline, onRefresh }: R
     </Dialog>
   );
 
+  const roleFilters = useMemo(
+    () => [
+      {
+        id: 'createdBy',
+        label: t('roles.colCreatedBy'),
+        options: [
+          { value: t('common.system'), label: t('common.system') },
+          { value: overview.company.name, label: overview.company.name }
+        ]
+      }
+    ],
+    [overview.company.name, t]
+  );
+
   return (
     <div className="flex w-full min-w-0 flex-col gap-5 p-4 lg:p-6">
       <Card>
@@ -267,6 +282,7 @@ export function RolesView({ token, companyId, overview, isOnline, onRefresh }: R
             data={overview.roles}
             getRowId={(row) => row.id}
             onRowClick={(role) => setDetailRole(role)}
+            filters={roleFilters}
             actionBar={addRoleAction}
             searchPlaceholder={t('table.searchPlaceholder')}
             emptyMessage={t('table.noResults')}

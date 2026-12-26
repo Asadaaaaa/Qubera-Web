@@ -90,6 +90,7 @@ export function OverviewView({ overview }: OverviewViewProps) {
       }),
       employeeCol.accessor((row) => row.roles.join(', '), {
         id: 'roles',
+        filterFn: 'multiValue',
         meta: { label: t('overview.colRoles') },
         header: ({ column }) => (
           <DataTableColumnHeader column={column} title={t('overview.colRoles')} />
@@ -106,6 +107,7 @@ export function OverviewView({ overview }: OverviewViewProps) {
       }),
       employeeCol.accessor('employmentStatus', {
         id: 'employmentStatus',
+        filterFn: 'multiValue',
         meta: { label: t('overview.colStatus') },
         header: ({ column }) => (
           <DataTableColumnHeader column={column} title={t('overview.colStatus')} />
@@ -178,6 +180,7 @@ export function OverviewView({ overview }: OverviewViewProps) {
       }),
       branchCol.accessor((row) => (row.isHeadquarters ? t('common.hq') : t('common.branch')), {
         id: 'type',
+        filterFn: 'multiValue',
         meta: { label: t('common.type') },
         header: ({ column }) => (
           <DataTableColumnHeader column={column} title={t('common.type')} />
@@ -217,6 +220,39 @@ export function OverviewView({ overview }: OverviewViewProps) {
     [t]
   );
 
+  const employeeFilters = useMemo(
+    () => [
+      {
+        id: 'roles',
+        label: t('overview.colRoles'),
+        options: overview.roles.map((r) => ({ value: r.slug, label: r.name }))
+      },
+      {
+        id: 'employmentStatus',
+        label: t('overview.colStatus'),
+        options: [
+          { value: 'active', label: t('common.active') },
+          { value: 'inactive', label: t('common.inactive') }
+        ]
+      }
+    ],
+    [overview.roles, t]
+  );
+
+  const branchFilters = useMemo(
+    () => [
+      {
+        id: 'type',
+        label: t('common.type'),
+        options: [
+          { value: t('common.hq'), label: t('common.hq') },
+          { value: t('common.branch'), label: t('common.branch') }
+        ]
+      }
+    ],
+    [t]
+  );
+
   return (
     <div className="flex w-full min-w-0 flex-col gap-5 p-4 lg:p-6">
       <SectionCards overview={overview} />
@@ -247,6 +283,7 @@ export function OverviewView({ overview }: OverviewViewProps) {
                   data={overview.employees}
                   getRowId={(row) => row.id}
                   onRowClick={(emp) => setDetailEmployee(emp)}
+                  filters={employeeFilters}
                   searchPlaceholder={t('common.searchEmployeesPlaceholder')}
                   emptyMessage={t('overview.emptyEmployees')}
                 />
@@ -258,6 +295,7 @@ export function OverviewView({ overview }: OverviewViewProps) {
                   data={overview.branches}
                   getRowId={(row) => row.id}
                   onRowClick={(branch) => setDetailBranch(branch)}
+                  filters={branchFilters}
                   searchPlaceholder={t('table.searchPlaceholder')}
                   emptyMessage={t('overview.emptyBranches')}
                 />
