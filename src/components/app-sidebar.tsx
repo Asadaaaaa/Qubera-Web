@@ -111,7 +111,7 @@ const navGroups: NavGroupConfig[] = [
   {
     key: 'operations',
     labelKey: 'nav.groupOperations',
-    icon: CalendarClock,
+    icon: Users,
     defaultOpen: true,
     items: [
       { id: 'attendance', labelKey: 'nav.attendance', icon: CalendarClock, badge: 'P1' },
