@@ -104,26 +104,50 @@ export function LandingPage({ isAuthenticated, onNavigate }: LandingPageProps) {
         heroMockupRef.current.style.transform = `perspective(1600px) translate3d(0, ${shiftY}px, 0) rotateX(${rotX}deg) scale(${scale})`;
       }
 
-      // 2. Sticky kinetic cards gliding past "Upgrade Your Workforce" (matches video 00:10-00:14)
+      // 2. Sticky kinetic cards orbiting "Upgrade Your Workforce" (desktop lg+ only)
       if (kineticSectionRef.current) {
-        const rect = kineticSectionRef.current.getBoundingClientRect();
-        const total = Math.max(1, rect.height - vh);
-        const p = clamp(-rect.top / total, 0, 1);
+        const isDesktop = window.innerWidth >= 1024;
+        if (!isDesktop) {
+          if (kineticTitleRef.current) {
+            kineticTitleRef.current.style.transform = '';
+            kineticTitleRef.current.style.opacity = '';
+          }
+          kineticCardRefs.current.forEach((el) => {
+            if (!el) return;
+            el.style.transform = '';
+            el.style.opacity = '';
+          });
+        } else {
+          const rect = kineticSectionRef.current.getBoundingClientRect();
+          const total = Math.max(1, rect.height - vh);
+          const p = clamp(-rect.top / total, 0, 1);
 
-        if (kineticTitleRef.current) {
-          const titleScale = 0.94 + p * 0.12;
-          const titleOpacity = 1 - Math.abs(p - 0.5) * 0.55;
-          kineticTitleRef.current.style.transform = `scale(${titleScale})`;
-          kineticTitleRef.current.style.opacity = `${clamp(titleOpacity, 0.45, 1)}`;
+          if (kineticTitleRef.current) {
+            const titleScale = 0.94 + p * 0.08;
+            kineticTitleRef.current.style.transform = `scale(${titleScale})`;
+            kineticTitleRef.current.style.opacity = `${clamp(0.45 + Math.sin(p * Math.PI) * 0.55, 0.55, 1)}`;
+          }
+
+          // Smooth rise-in from bottom into corner frame (0 -> 0.45), gentle opposing parallax (0.45 -> 1)
+          const enter = clamp(p / 0.48, 0, 1);
+          const eased = 1 - Math.pow(1 - enter, 3);
+          const drift = (p - 0.5) * 2; // -1 .. +1
+          const cardConfigs = [
+            { startY: 90, driftY: -22 },
+            { startY: 130, driftY: 22 },
+            { startY: 110, driftY: -18 },
+            { startY: 150, driftY: 18 }
+          ];
+
+          kineticCardRefs.current.forEach((el, idx) => {
+            if (!el) return;
+            const cfg = cardConfigs[idx] ?? { startY: 100, driftY: 0 };
+            const yOffset = (1 - eased) * cfg.startY + drift * cfg.driftY * eased;
+            const scale = 0.94 + eased * 0.06;
+            el.style.transform = `translate3d(0, ${yOffset}px, 0) scale(${scale})`;
+            el.style.opacity = `${clamp(0.18 + eased * 0.82, 0.18, 1)}`;
+          });
         }
-
-        const speeds = [1.0, 1.28, 0.92, 1.18];
-        const baseOffsets = [10, -14, 18, -8];
-        kineticCardRefs.current.forEach((el, idx) => {
-          if (!el) return;
-          const travel = (0.52 - p) * vh * 0.95 * (speeds[idx] ?? 1) + (baseOffsets[idx] ?? 0);
-          el.style.transform = `translate3d(0, ${travel}px, 0)`;
-        });
       }
 
       // 3. Giant lowercase "qubera" scale reveal
@@ -340,49 +364,88 @@ export function LandingPage({ isAuthenticated, onNavigate }: LandingPageProps) {
           </div>
         </section>
 
-        {/* 3. STICKY KINETIC 4-STEP FLOW (mirrors video 00:10-00:14) */}
+        {/* 3. STICKY KINETIC 4-STEP FLOW — perimeter cards framing crisp heading */}
         <section
           id="how-it-works"
           ref={kineticSectionRef}
-          className="relative lg:h-[185vh] py-20 lg:py-0"
+          className="relative lg:h-[175vh] py-20 lg:py-0"
         >
-          <div className="lg:sticky lg:top-0 lg:h-screen flex flex-col justify-center overflow-hidden">
-            <div
-              ref={kineticTitleRef}
-              className="pointer-events-none select-none text-center will-change-transform px-4 mb-10 lg:mb-0 lg:absolute lg:inset-0 lg:flex lg:flex-col lg:items-center lg:justify-center"
-            >
-              <h2 className="text-5xl sm:text-7xl md:text-[124px] font-medium tracking-[-0.05em] leading-[0.9] text-foreground/12 dark:text-foreground/15">
-                {t('landing.kineticLead')}
-                <span className="block font-serif-accent tracking-normal text-foreground/30">
-                  {t('landing.kineticAccent')}
-                </span>
-              </h2>
-            </div>
-
-            <div className="relative z-10 mx-auto w-full max-w-6xl px-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-              {steps.map((step, idx) => {
-                const Icon = step.icon;
-                return (
-                  <div
-                    key={step.num}
-                    ref={(el) => {
-                      kineticCardRefs.current[idx] = el;
-                    }}
-                    className="will-change-transform rounded-2xl border border-border bg-card/88 p-5 backdrop-blur-xl shadow-xl shadow-black/5 dark:shadow-black/40"
-                  >
-                    <div className="flex items-center justify-between mb-6">
-                      <div className="flex size-9 items-center justify-center rounded-xl bg-secondary text-secondary-foreground">
-                        <Icon className="size-4" />
+          <div className="lg:sticky lg:top-0 lg:h-screen flex flex-col justify-center lg:pt-20 lg:pb-10">
+            <div className="relative mx-auto w-full max-w-6xl px-6 lg:min-h-[560px] flex flex-col justify-between gap-8 lg:gap-0">
+              {/* Top row cards on desktop (01 left, 02 right) */}
+              <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-[270px_1fr_270px] items-start order-2 lg:order-1">
+                {steps.slice(0, 2).map((step, i) => {
+                  const Icon = step.icon;
+                  return (
+                    <div
+                      key={step.num}
+                      ref={(el) => {
+                        kineticCardRefs.current[i] = el;
+                      }}
+                      className={`will-change-transform rounded-2xl border border-border bg-card/92 p-5 backdrop-blur-xl shadow-lg shadow-black/5 dark:shadow-black/40 ${
+                        i === 1 ? 'lg:col-start-3' : ''
+                      }`}
+                    >
+                      <div className="flex items-center justify-between mb-4">
+                        <div className="flex size-8 items-center justify-center rounded-lg bg-secondary text-secondary-foreground">
+                          <Icon className="size-4" />
+                        </div>
+                        <span className="font-mono text-[11px] text-muted-foreground">
+                          {step.num}
+                        </span>
                       </div>
-                      <span className="font-mono text-xs text-muted-foreground">{step.num}</span>
+                      <h3 className="text-sm font-semibold tracking-tight">{step.title}</h3>
+                      <p className="mt-1.5 text-xs text-muted-foreground leading-relaxed">
+                        {step.desc}
+                      </p>
                     </div>
-                    <h3 className="text-sm font-semibold tracking-tight">{step.title}</h3>
-                    <p className="mt-2 text-xs text-muted-foreground leading-relaxed">
-                      {step.desc}
-                    </p>
-                  </div>
-                );
-              })}
+                  );
+                })}
+              </div>
+
+              {/* Centered high-contrast heading — never covered or clipped */}
+              <div
+                ref={kineticTitleRef}
+                className="pointer-events-none select-none text-center will-change-transform px-2 order-1 lg:order-2 lg:absolute lg:inset-0 lg:flex lg:flex-col lg:items-center lg:justify-center"
+              >
+                <h2 className="text-4xl sm:text-6xl lg:text-[82px] font-medium tracking-[-0.045em] leading-[0.94] text-foreground">
+                  {t('landing.kineticLead')}
+                  <span className="block font-serif-accent tracking-normal text-muted-foreground">
+                    {t('landing.kineticAccent')}
+                  </span>
+                </h2>
+              </div>
+
+              {/* Bottom row cards on desktop (03 left, 04 right) */}
+              <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-[270px_1fr_270px] items-end order-3">
+                {steps.slice(2, 4).map((step, i) => {
+                  const Icon = step.icon;
+                  return (
+                    <div
+                      key={step.num}
+                      ref={(el) => {
+                        kineticCardRefs.current[i + 2] = el;
+                      }}
+                      className={`will-change-transform rounded-2xl border border-border bg-card/92 p-5 backdrop-blur-xl shadow-lg shadow-black/5 dark:shadow-black/40 ${
+                        i === 1 ? 'lg:col-start-3' : ''
+                      }`}
+                    >
+                      <div className="flex items-center justify-between mb-4">
+                        <div className="flex size-8 items-center justify-center rounded-lg bg-secondary text-secondary-foreground">
+                          <Icon className="size-4" />
+                        </div>
+                        <span className="font-mono text-[11px] text-muted-foreground">
+                          {step.num}
+                        </span>
+                      </div>
+                      <h3 className="text-sm font-semibold tracking-tight">{step.title}</h3>
+                      <p className="mt-1.5 text-xs text-muted-foreground leading-relaxed">
+                        {step.desc}
+                      </p>
+                    </div>
+                  );
+                })}
+              </div>
             </div>
           </div>
         </section>
