@@ -389,7 +389,20 @@ const en = {
   'roadmap.settingsSlug': 'Tenant Slug',
   'roadmap.settingsItem1': 'Per-company isolation via X-Company-Id & explicit company_id filters in PostgreSQL',
   'roadmap.settingsItem2': 'Read-only offline PWA cache; cleared automatically on sign out',
-  'roadmap.settingsItem3': 'Passwords hashed with Argon2id (Bun.password) and refresh tokens rotated on use'
+  'roadmap.settingsItem3': 'Passwords hashed with Argon2id (Bun.password) and refresh tokens rotated on use',
+
+  // Data Table
+  'table.columns': 'Columns',
+  'table.toggleColumns': 'Toggle columns',
+  'table.searchPlaceholder': 'Filter...',
+  'table.noResults': 'No results.',
+  'table.rowsPerPage': 'Rows per page',
+  'table.pageOf': 'Page {page} of {total}',
+  'table.totalRows': '{count} row(s)',
+  'table.firstPage': 'Go to first page',
+  'table.prevPage': 'Go to previous page',
+  'table.nextPage': 'Go to next page',
+  'table.lastPage': 'Go to last page'
 } as const;
 
 export type TranslationKey = keyof typeof en;
@@ -779,7 +792,20 @@ const id: Record<TranslationKey, string> = {
   'roadmap.settingsSlug': 'Slug Tenant',
   'roadmap.settingsItem1': 'Isolasi data per perusahaan via X-Company-Id & filter company_id di PostgreSQL',
   'roadmap.settingsItem2': 'Offline PWA hanya baca; cache dibersihkan otomatis saat logout',
-  'roadmap.settingsItem3': 'Password di-hash dengan Argon2id (Bun.password) dan refresh token dirotasi setiap pemakaian'
+  'roadmap.settingsItem3': 'Password di-hash dengan Argon2id (Bun.password) dan refresh token dirotasi setiap pemakaian',
+
+  // Data Table
+  'table.columns': 'Kolom',
+  'table.toggleColumns': 'Atur kolom',
+  'table.searchPlaceholder': 'Filter...',
+  'table.noResults': 'Tidak ada data.',
+  'table.rowsPerPage': 'Baris per halaman',
+  'table.pageOf': 'Halaman {page} dari {total}',
+  'table.totalRows': '{count} baris',
+  'table.firstPage': 'Halaman pertama',
+  'table.prevPage': 'Halaman sebelumnya',
+  'table.nextPage': 'Halaman berikutnya',
+  'table.lastPage': 'Halaman terakhir'
 };
 
 const dictionaries: Record<Locale, Record<TranslationKey, string>> = { en, id };

@@ -1,9 +1,15 @@
 import { useMemo, useState, type FormEvent } from 'react';
-import { Copy, MailPlus, Search, Users } from 'lucide-react';
+import { Copy, MailPlus, Users } from 'lucide-react';
 import { toast } from 'sonner';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import {
+  createDataTableColumnHelper,
+  DataTable,
+  DataTableColumnHeader,
+  type DataTableColumnDef
+} from '@/components/ui/data-table';
 import {
   Dialog,
   DialogContent,
@@ -22,16 +28,13 @@ import {
   SelectTrigger,
   SelectValue
 } from '@/components/ui/select';
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow
-} from '@/components/ui/table';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import { apiCreateInvitation, type TenantOverviewData } from '@/lib/api';
+import {
+  apiCreateInvitation,
+  type EmployeeItem,
+  type InvitationItem,
+  type TenantOverviewData
+} from '@/lib/api';
 import { useI18n } from '@/lib/i18n';
 
 interface EmployeesViewProps {
@@ -42,6 +45,9 @@ interface EmployeesViewProps {
   onRefresh: () => Promise<void>;
 }
 
+const employeeCol = createDataTableColumnHelper<EmployeeItem>();
+const invitationCol = createDataTableColumnHelper<InvitationItem>();
+
 export function EmployeesView({
   token,
   companyId,
@@ -50,7 +56,6 @@ export function EmployeesView({
   onRefresh
 }: EmployeesViewProps) {
   const { locale, t } = useI18n();
-  const [search, setSearch] = useState('');
   const [open, setOpen] = useState(false);
   const [email, setEmail] = useState('');
   const [roleSlug, setRoleSlug] = useState('employee');
@@ -58,17 +63,133 @@ export function EmployeesView({
   const [submitting, setSubmitting] = useState(false);
   const [issuedToken, setIssuedToken] = useState<{ email: string; token: string } | null>(null);
 
-  const filtered = useMemo(() => {
-    const q = search.trim().toLowerCase();
-    if (!q) return overview.employees;
-    return overview.employees.filter(
-      (e) =>
-        e.name.toLowerCase().includes(q) ||
-        e.email.toLowerCase().includes(q) ||
-        e.username.toLowerCase().includes(q) ||
-        e.employeeCode.toLowerCase().includes(q)
-    );
-  }, [overview.employees, search]);
+  const employeeColumns = useMemo<Array<DataTableColumnDef<EmployeeItem>>>(
+    () => [
+      employeeCol.accessor('employeeCode', {
+        id: 'employeeCode',
+        meta: { label: t('common.code'), className: 'font-mono text-xs' },
+        header: ({ column }) => (
+          <DataTableColumnHeader column={column} title={t('common.code')} />
+        ),
+        cell: (info) => info.getValue()
+      }),
+      employeeCol.accessor((row) => `${row.name} @${row.username} ${row.email}`, {
+        id: 'employee',
+        meta: { label: t('nav.employees') },
+        header: ({ column }) => (
+          <DataTableColumnHeader column={column} title={t('nav.employees')} />
+        ),
+        cell: ({ row }) => (
+          <div>
+            <div className="font-medium text-sm">{row.original.name}</div>
+            <div className="text-xs text-muted-foreground">
+              @{row.original.username} · {row.original.email}
+            </div>
+          </div>
+        )
+      }),
+      employeeCol.accessor((row) => row.phone ?? '', {
+        id: 'phone',
+        meta: { label: t('common.phone'), className: 'text-xs text-muted-foreground' },
+        header: ({ column }) => (
+          <DataTableColumnHeader column={column} title={t('common.phone')} />
+        ),
+        cell: (info) => info.getValue() || '—'
+      }),
+      employeeCol.accessor((row) => row.branches.map((b) => b.branchName).join(', '), {
+        id: 'branches',
+        meta: { label: t('nav.branches'), className: 'text-xs' },
+        header: ({ column }) => (
+          <DataTableColumnHeader column={column} title={t('nav.branches')} />
+        ),
+        cell: (info) => info.getValue() || '—'
+      }),
+      employeeCol.accessor((row) => row.roles.join(', '), {
+        id: 'roles',
+        meta: { label: t('common.roles') },
+        header: ({ column }) => (
+          <DataTableColumnHeader column={column} title={t('common.roles')} />
+        ),
+        cell: ({ row }) => (
+          <div className="flex flex-wrap gap-1">
+            {row.original.roles.map((r) => (
+              <Badge key={r} variant="secondary" className="text-[11px]">
+                {r}
+              </Badge>
+            ))}
+          </div>
+        )
+      }),
+      employeeCol.accessor(
+        (row) => (row.countsForBilling ? t('employees.seatCounted') : t('employees.seatExcluded')),
+        {
+          id: 'billing',
+          meta: { label: t('common.billing') },
+          header: ({ column }) => (
+            <DataTableColumnHeader column={column} title={t('common.billing')} />
+          ),
+          cell: (info) => (
+            <Badge variant="outline" className="text-[11px]">
+              {info.getValue()}
+            </Badge>
+          )
+        }
+      )
+    ],
+    [t]
+  );
+
+  const invitationColumns = useMemo<Array<DataTableColumnDef<InvitationItem>>>(
+    () => [
+      invitationCol.accessor('email', {
+        id: 'email',
+        meta: { label: t('common.email'), className: 'font-medium' },
+        header: ({ column }) => (
+          <DataTableColumnHeader column={column} title={t('common.email')} />
+        ),
+        cell: (info) => info.getValue()
+      }),
+      invitationCol.accessor('roleSlug', {
+        id: 'roleSlug',
+        meta: { label: t('common.role') },
+        header: ({ column }) => (
+          <DataTableColumnHeader column={column} title={t('common.role')} />
+        ),
+        cell: (info) => (
+          <Badge variant="secondary" className="text-[11px]">
+            {info.getValue()}
+          </Badge>
+        )
+      }),
+      invitationCol.accessor('status', {
+        id: 'status',
+        meta: { label: t('common.status') },
+        header: ({ column }) => (
+          <DataTableColumnHeader column={column} title={t('common.status')} />
+        ),
+        cell: (info) => (
+          <Badge variant="outline" className="capitalize text-[11px]">
+            {info.getValue()}
+          </Badge>
+        )
+      }),
+      invitationCol.accessor('expiresAt', {
+        id: 'expiresAt',
+        sortFn: 'datetime',
+        meta: { label: t('employees.expiresAt'), className: 'text-xs text-muted-foreground' },
+        header: ({ column }) => (
+          <DataTableColumnHeader column={column} title={t('employees.expiresAt')} />
+        ),
+        cell: (info) =>
+          new Date(info.getValue()).toLocaleDateString(locale === 'id' ? 'id-ID' : 'en-US', {
+            day: '2-digit',
+            month: 'short',
+            year: 'numeric'
+          })
+      })
+    ],
+    [locale, t]
+  );
 
   async function handleInvite(e: FormEvent) {
     e.preventDefault();
@@ -107,118 +228,106 @@ export function EmployeesView({
             <CardDescription>{t('employees.cardDesc')}</CardDescription>
           </div>
 
-          <div className="flex items-center gap-2">
-            <div className="relative w-48 sm:w-56">
-              <Search className="pointer-events-none absolute left-2.5 top-2.5 size-3.5 text-muted-foreground" />
-              <Input
-                placeholder={t('common.searchEmployeesPlaceholder')}
-                value={search}
-                onChange={(e) => setSearch(e.target.value)}
-                className="pl-8 h-8 text-xs"
-              />
-            </div>
+          <Dialog
+            open={open}
+            onOpenChange={(v) => {
+              setOpen(v);
+              if (!v) setIssuedToken(null);
+            }}
+          >
+            <DialogTrigger asChild>
+              <Button size="sm" disabled={!isOnline}>
+                <MailPlus className="size-4 mr-1.5" />
+                {t('employees.inviteButton')}
+              </Button>
+            </DialogTrigger>
+            <DialogContent>
+              <DialogHeader>
+                <DialogTitle>{t('employees.dialogTitle')}</DialogTitle>
+                <DialogDescription>
+                  {t('employees.dialogDesc', { company: overview.company.name })}
+                </DialogDescription>
+              </DialogHeader>
 
-            <Dialog
-              open={open}
-              onOpenChange={(v) => {
-                setOpen(v);
-                if (!v) setIssuedToken(null);
-              }}
-            >
-              <DialogTrigger asChild>
-                <Button size="sm" disabled={!isOnline}>
-                  <MailPlus className="size-4 mr-1.5" />
-                  {t('employees.inviteButton')}
-                </Button>
-              </DialogTrigger>
-              <DialogContent>
-                <DialogHeader>
-                  <DialogTitle>{t('employees.dialogTitle')}</DialogTitle>
-                  <DialogDescription>
-                    {t('employees.dialogDesc', { company: overview.company.name })}
-                  </DialogDescription>
-                </DialogHeader>
-
-                {issuedToken ? (
-                  <div className="space-y-3 py-2">
-                    <p className="text-sm">
-                      {t('employees.issuedMessage', { email: issuedToken.email })}
-                    </p>
-                    <div className="flex items-center gap-2">
-                      <Input readOnly value={issuedToken.token} className="font-mono text-xs" />
-                      <Button
-                        type="button"
-                        variant="outline"
-                        size="icon"
-                        onClick={() => copyToken(issuedToken.token)}
-                      >
-                        <Copy className="size-4" />
-                      </Button>
-                    </div>
-                    <p className="text-xs text-muted-foreground">{t('employees.issuedNote')}</p>
-                    <DialogFooter>
-                      <Button type="button" onClick={() => setOpen(false)}>
-                        {t('common.done')}
-                      </Button>
-                    </DialogFooter>
+              {issuedToken ? (
+                <div className="space-y-3 py-2">
+                  <p className="text-sm">
+                    {t('employees.issuedMessage', { email: issuedToken.email })}
+                  </p>
+                  <div className="flex items-center gap-2">
+                    <Input readOnly value={issuedToken.token} className="font-mono text-xs" />
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="icon"
+                      onClick={() => copyToken(issuedToken.token)}
+                    >
+                      <Copy className="size-4" />
+                    </Button>
                   </div>
-                ) : (
-                  <form onSubmit={handleInvite} className="grid gap-4 py-2">
-                    <div className="grid gap-2">
-                      <Label htmlFor="inv-email">{t('employees.emailLabel')}</Label>
-                      <Input
-                        id="inv-email"
-                        type="email"
-                        placeholder={t('employees.emailPlaceholder')}
-                        value={email}
-                        onChange={(e) => setEmail(e.target.value)}
-                        required
-                      />
-                    </div>
-                    <div className="grid gap-2">
-                      <Label>{t('common.role')}</Label>
-                      <Select value={roleSlug} onValueChange={setRoleSlug}>
-                        <SelectTrigger>
-                          <SelectValue />
-                        </SelectTrigger>
-                        <SelectContent>
-                          {overview.roles.map((r) => (
-                            <SelectItem key={r.id} value={r.slug}>
-                              {r.name} ({r.slug})
-                            </SelectItem>
-                          ))}
-                        </SelectContent>
-                      </Select>
-                    </div>
-                    <div className="grid gap-2">
-                      <Label>{t('employees.branchAssignLabel')}</Label>
-                      <Select value={branchId} onValueChange={setBranchId}>
-                        <SelectTrigger>
-                          <SelectValue />
-                        </SelectTrigger>
-                        <SelectContent>
-                          <SelectItem value="none">{t('common.none')}</SelectItem>
-                          {overview.branches.map((b) => (
-                            <SelectItem key={b.id} value={b.id}>
-                              {b.name} ({b.code})
-                            </SelectItem>
-                          ))}
-                        </SelectContent>
-                      </Select>
-                    </div>
-                    <DialogFooter>
-                      <Button type="button" variant="outline" onClick={() => setOpen(false)}>
-                        {t('common.cancel')}
-                      </Button>
-                      <Button type="submit" disabled={submitting}>
-                        {submitting ? t('employees.creatingInvite') : t('employees.submitInvite')}
-                      </Button>
-                    </DialogFooter>
-                  </form>
-                )}
-              </DialogContent>
-            </Dialog>
-          </div>
+                  <p className="text-xs text-muted-foreground">{t('employees.issuedNote')}</p>
+                  <DialogFooter>
+                    <Button type="button" onClick={() => setOpen(false)}>
+                      {t('common.done')}
+                    </Button>
+                  </DialogFooter>
+                </div>
+              ) : (
+                <form onSubmit={handleInvite} className="grid gap-4 py-2">
+                  <div className="grid gap-2">
+                    <Label htmlFor="inv-email">{t('employees.emailLabel')}</Label>
+                    <Input
+                      id="inv-email"
+                      type="email"
+                      placeholder={t('employees.emailPlaceholder')}
+                      value={email}
+                      onChange={(e) => setEmail(e.target.value)}
+                      required
+                    />
+                  </div>
+                  <div className="grid gap-2">
+                    <Label>{t('common.role')}</Label>
+                    <Select value={roleSlug} onValueChange={setRoleSlug}>
+                      <SelectTrigger>
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {overview.roles.map((r) => (
+                          <SelectItem key={r.id} value={r.slug}>
+                            {r.name} ({r.slug})
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </div>
+                  <div className="grid gap-2">
+                    <Label>{t('employees.branchAssignLabel')}</Label>
+                    <Select value={branchId} onValueChange={setBranchId}>
+                      <SelectTrigger>
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="none">{t('common.none')}</SelectItem>
+                        {overview.branches.map((b) => (
+                          <SelectItem key={b.id} value={b.id}>
+                            {b.name} ({b.code})
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </div>
+                  <DialogFooter>
+                    <Button type="button" variant="outline" onClick={() => setOpen(false)}>
+                      {t('common.cancel')}
+                    </Button>
+                    <Button type="submit" disabled={submitting}>
+                      {submitting ? t('employees.creatingInvite') : t('employees.submitInvite')}
+                    </Button>
+                  </DialogFooter>
+                </form>
+              )}
+            </DialogContent>
+          </Dialog>
         </CardHeader>
 
         <CardContent>
@@ -233,105 +342,23 @@ export function EmployeesView({
             </TabsList>
 
             <TabsContent value="directory">
-              <div className="rounded-md border border-border overflow-hidden">
-                <Table>
-                  <TableHeader>
-                    <TableRow>
-                      <TableHead>{t('common.code')}</TableHead>
-                      <TableHead>{t('nav.employees')}</TableHead>
-                      <TableHead>{t('common.phone')}</TableHead>
-                      <TableHead>{t('nav.branches')}</TableHead>
-                      <TableHead>{t('common.roles')}</TableHead>
-                      <TableHead>{t('common.billing')}</TableHead>
-                    </TableRow>
-                  </TableHeader>
-                  <TableBody>
-                    {filtered.map((emp) => (
-                      <TableRow key={emp.id}>
-                        <TableCell className="font-mono text-xs">{emp.employeeCode}</TableCell>
-                        <TableCell>
-                          <div className="font-medium text-sm">{emp.name}</div>
-                          <div className="text-xs text-muted-foreground">
-                            @{emp.username} · {emp.email}
-                          </div>
-                        </TableCell>
-                        <TableCell className="text-xs text-muted-foreground">
-                          {emp.phone ?? '—'}
-                        </TableCell>
-                        <TableCell className="text-xs">
-                          {emp.branches.map((b) => b.branchName).join(', ') || '—'}
-                        </TableCell>
-                        <TableCell>
-                          <div className="flex flex-wrap gap-1">
-                            {emp.roles.map((r) => (
-                              <Badge key={r} variant="secondary" className="text-[11px]">
-                                {r}
-                              </Badge>
-                            ))}
-                          </div>
-                        </TableCell>
-                        <TableCell>
-                          <Badge variant="outline" className="text-[11px]">
-                            {emp.countsForBilling
-                              ? t('employees.seatCounted')
-                              : t('employees.seatExcluded')}
-                          </Badge>
-                        </TableCell>
-                      </TableRow>
-                    ))}
-                  </TableBody>
-                </Table>
-              </div>
+              <DataTable
+                columns={employeeColumns}
+                data={overview.employees}
+                getRowId={(row) => row.id}
+                searchPlaceholder={t('common.searchEmployeesPlaceholder')}
+                emptyMessage={t('overview.emptyEmployees')}
+              />
             </TabsContent>
 
             <TabsContent value="invitations">
-              <div className="rounded-md border border-border overflow-hidden">
-                <Table>
-                  <TableHeader>
-                    <TableRow>
-                      <TableHead>{t('common.email')}</TableHead>
-                      <TableHead>{t('common.role')}</TableHead>
-                      <TableHead>{t('common.status')}</TableHead>
-                      <TableHead>{t('employees.expiresAt')}</TableHead>
-                    </TableRow>
-                  </TableHeader>
-                  <TableBody>
-                    {overview.invitations.length === 0 ? (
-                      <TableRow>
-                        <TableCell colSpan={4} className="text-center text-muted-foreground py-8">
-                          {t('employees.emptyInvitations')}
-                        </TableCell>
-                      </TableRow>
-                    ) : (
-                      overview.invitations.map((inv) => (
-                        <TableRow key={inv.id}>
-                          <TableCell className="font-medium">{inv.email}</TableCell>
-                          <TableCell>
-                            <Badge variant="secondary" className="text-[11px]">
-                              {inv.roleSlug}
-                            </Badge>
-                          </TableCell>
-                          <TableCell>
-                            <Badge variant="outline" className="capitalize text-[11px]">
-                              {inv.status}
-                            </Badge>
-                          </TableCell>
-                          <TableCell className="text-xs text-muted-foreground">
-                            {new Date(inv.expiresAt).toLocaleDateString(
-                              locale === 'id' ? 'id-ID' : 'en-US',
-                              {
-                                day: '2-digit',
-                                month: 'short',
-                                year: 'numeric'
-                              }
-                            )}
-                          </TableCell>
-                        </TableRow>
-                      ))
-                    )}
-                  </TableBody>
-                </Table>
-              </div>
+              <DataTable
+                columns={invitationColumns}
+                data={overview.invitations}
+                getRowId={(row) => row.id}
+                searchPlaceholder={t('table.searchPlaceholder')}
+                emptyMessage={t('employees.emptyInvitations')}
+              />
             </TabsContent>
           </Tabs>
         </CardContent>

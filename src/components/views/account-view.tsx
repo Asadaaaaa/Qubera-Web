@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import {
   BadgeCheck,
   CheckCircle2,
@@ -16,13 +16,11 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow
-} from '@/components/ui/table';
+  createDataTableColumnHelper,
+  DataTable,
+  DataTableColumnHeader,
+  type DataTableColumnDef
+} from '@/components/ui/data-table';
 import { formatIdr, type SessionData, type TenantOverviewData } from '@/lib/api';
 import { useI18n, type TranslationKey } from '@/lib/i18n';
 
@@ -33,6 +31,18 @@ interface AccountViewProps {
   overview: TenantOverviewData;
   initialTab?: AccountTab;
 }
+
+interface InvoiceRow {
+  id: string;
+  invoiceNumber: string;
+  period: string;
+  seats: number;
+  total: number;
+  status: string;
+}
+
+const EMPTY_INVOICES: InvoiceRow[] = [];
+const invoiceCol = createDataTableColumnHelper<InvoiceRow>();
 
 const accountNavItems: Array<{
   id: AccountTab;
@@ -55,6 +65,56 @@ export function AccountView({
   const { locale, setLocale, t } = useI18n();
   const [activeTab, setActiveTab] = useState<AccountTab>(initialTab);
 
+  const invoiceColumns = useMemo<Array<DataTableColumnDef<InvoiceRow>>>(
+    () => [
+      invoiceCol.accessor('invoiceNumber', {
+        id: 'invoiceNumber',
+        meta: { label: t('account.invoicesColNumber'), className: 'font-mono text-xs font-medium' },
+        header: ({ column }) => (
+          <DataTableColumnHeader column={column} title={t('account.invoicesColNumber')} />
+        ),
+        cell: (info) => info.getValue()
+      }),
+      invoiceCol.accessor('period', {
+        id: 'period',
+        meta: { label: t('account.invoicesColPeriod'), className: 'text-xs' },
+        header: ({ column }) => (
+          <DataTableColumnHeader column={column} title={t('account.invoicesColPeriod')} />
+        ),
+        cell: (info) => info.getValue()
+      }),
+      invoiceCol.accessor('seats', {
+        id: 'seats',
+        meta: { label: t('account.invoicesColSeats'), className: 'tabular-nums text-xs' },
+        header: ({ column }) => (
+          <DataTableColumnHeader column={column} title={t('account.invoicesColSeats')} />
+        ),
+        cell: (info) => info.getValue()
+      }),
+      invoiceCol.accessor('total', {
+        id: 'total',
+        meta: { label: t('account.invoicesColTotal'), className: 'tabular-nums text-xs font-medium' },
+        header: ({ column }) => (
+          <DataTableColumnHeader column={column} title={t('account.invoicesColTotal')} />
+        ),
+        cell: (info) => formatIdr(info.getValue())
+      }),
+      invoiceCol.accessor('status', {
+        id: 'status',
+        meta: { label: t('account.invoicesColStatus') },
+        header: ({ column }) => (
+          <DataTableColumnHeader column={column} title={t('account.invoicesColStatus')} />
+        ),
+        cell: (info) => (
+          <Badge variant="outline" className="capitalize text-[11px]">
+            {info.getValue()}
+          </Badge>
+        )
+      })
+    ],
+    [t]
+  );
+
   const activeSeats = overview.employees.filter((e) => e.countsForBilling).length;
   const billedSeats = Math.max(5, activeSeats);
   const monthlyTotal = billedSeats * 15000;
@@ -69,9 +129,9 @@ export function AccountView({
         <p className="text-xs text-muted-foreground">{t('account.desc')}</p>
       </div>
 
-      <div className="grid gap-6 md:grid-cols-[210px_1fr] items-start">
+      <div className="grid gap-6 lg:grid-cols-[210px_1fr] items-start">
         {/* Account Settings Sub-Navigation */}
-        <nav className="flex md:flex-col gap-1 overflow-x-auto pb-1 md:pb-0">
+        <nav className="flex lg:flex-col gap-1 overflow-x-auto pb-1 lg:pb-0">
           {accountNavItems.map((item) => {
             const Icon = item.icon;
             const isActive = activeTab === item.id;
@@ -228,32 +288,22 @@ export function AccountView({
                   <CardDescription>{t('account.invoicesDesc')}</CardDescription>
                 </CardHeader>
                 <CardContent>
-                  <div className="rounded-md border border-border overflow-hidden">
-                    <Table>
-                      <TableHeader>
-                        <TableRow>
-                          <TableHead>{t('account.invoicesColNumber')}</TableHead>
-                          <TableHead>{t('account.invoicesColPeriod')}</TableHead>
-                          <TableHead>{t('account.invoicesColSeats')}</TableHead>
-                          <TableHead>{t('account.invoicesColTotal')}</TableHead>
-                          <TableHead>{t('account.invoicesColStatus')}</TableHead>
-                        </TableRow>
-                      </TableHeader>
-                      <TableBody>
-                        <TableRow>
-                          <TableCell
-                            colSpan={5}
-                            className="whitespace-normal text-center py-10 px-4 space-y-1"
-                          >
-                            <p className="text-xs font-medium">{t('account.invoicesEmptyTitle')}</p>
-                            <p className="text-[11px] text-muted-foreground">
-                              {t('account.invoicesEmptyDesc')}
-                            </p>
-                          </TableCell>
-                        </TableRow>
-                      </TableBody>
-                    </Table>
-                  </div>
+                  <DataTable
+                    columns={invoiceColumns}
+                    data={EMPTY_INVOICES}
+                    getRowId={(row) => row.id}
+                    searchPlaceholder={t('table.searchPlaceholder')}
+                    emptyMessage={
+                      <div className="space-y-1">
+                        <p className="text-xs font-medium text-foreground">
+                          {t('account.invoicesEmptyTitle')}
+                        </p>
+                        <p className="text-[11px] text-muted-foreground">
+                          {t('account.invoicesEmptyDesc')}
+                        </p>
+                      </div>
+                    }
+                  />
                 </CardContent>
               </Card>
             </>

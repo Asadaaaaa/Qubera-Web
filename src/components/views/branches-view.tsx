@@ -1,9 +1,15 @@
-import { useState, type FormEvent } from 'react';
+import { useMemo, useState, type FormEvent } from 'react';
 import { GitBranch, Plus } from 'lucide-react';
 import { toast } from 'sonner';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import {
+  createDataTableColumnHelper,
+  DataTable,
+  DataTableColumnHeader,
+  type DataTableColumnDef
+} from '@/components/ui/data-table';
 import {
   Dialog,
   DialogContent,
@@ -15,15 +21,7 @@ import {
 } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow
-} from '@/components/ui/table';
-import { apiCreateBranch, type TenantOverviewData } from '@/lib/api';
+import { apiCreateBranch, type BranchItem, type TenantOverviewData } from '@/lib/api';
 import { useI18n } from '@/lib/i18n';
 
 interface BranchesViewProps {
@@ -33,6 +31,8 @@ interface BranchesViewProps {
   isOnline: boolean;
   onRefresh: () => Promise<void>;
 }
+
+const branchCol = createDataTableColumnHelper<BranchItem>();
 
 export function BranchesView({
   token,
@@ -47,6 +47,65 @@ export function BranchesView({
   const [code, setCode] = useState('');
   const [address, setAddress] = useState('');
   const [submitting, setSubmitting] = useState(false);
+
+  const columns = useMemo<Array<DataTableColumnDef<BranchItem>>>(
+    () => [
+      branchCol.accessor('code', {
+        id: 'code',
+        meta: { label: t('common.code'), className: 'font-mono text-xs font-medium' },
+        header: ({ column }) => (
+          <DataTableColumnHeader column={column} title={t('common.code')} />
+        ),
+        cell: (info) => info.getValue()
+      }),
+      branchCol.accessor('name', {
+        id: 'name',
+        meta: { label: t('common.name'), className: 'font-medium' },
+        header: ({ column }) => (
+          <DataTableColumnHeader column={column} title={t('common.name')} />
+        ),
+        cell: ({ row }) => (
+          <div className="flex items-center gap-2">
+            <span>{row.original.name}</span>
+            {row.original.isHeadquarters && (
+              <Badge variant="default" className="text-[10px]">
+                {t('common.hq')}
+              </Badge>
+            )}
+          </div>
+        )
+      }),
+      branchCol.accessor((row) => row.address ?? '', {
+        id: 'address',
+        meta: { label: t('common.address'), className: 'text-xs text-muted-foreground' },
+        header: ({ column }) => (
+          <DataTableColumnHeader column={column} title={t('common.address')} />
+        ),
+        cell: (info) => info.getValue() || '—'
+      }),
+      branchCol.accessor('timezone', {
+        id: 'timezone',
+        meta: { label: t('common.timezone'), className: 'text-xs font-mono' },
+        header: ({ column }) => (
+          <DataTableColumnHeader column={column} title={t('common.timezone')} />
+        ),
+        cell: (info) => info.getValue()
+      }),
+      branchCol.accessor((row) => (row.isActive ? t('common.active') : t('common.inactive')), {
+        id: 'status',
+        meta: { label: t('common.status') },
+        header: ({ column }) => (
+          <DataTableColumnHeader column={column} title={t('common.status')} />
+        ),
+        cell: ({ row }) => (
+          <Badge variant="outline" className="text-[11px]">
+            {row.original.isActive ? t('common.active') : t('common.inactive')}
+          </Badge>
+        )
+      })
+    ],
+    [t]
+  );
 
   async function handleCreate(e: FormEvent) {
     e.preventDefault();
@@ -140,45 +199,13 @@ export function BranchesView({
         </CardHeader>
 
         <CardContent>
-          <div className="rounded-md border border-border overflow-hidden">
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>{t('common.code')}</TableHead>
-                  <TableHead>{t('common.name')}</TableHead>
-                  <TableHead>{t('common.address')}</TableHead>
-                  <TableHead>{t('common.timezone')}</TableHead>
-                  <TableHead>{t('common.status')}</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {overview.branches.map((b) => (
-                  <TableRow key={b.id}>
-                    <TableCell className="font-mono text-xs font-medium">{b.code}</TableCell>
-                    <TableCell className="font-medium">
-                      <div className="flex items-center gap-2">
-                        <span>{b.name}</span>
-                        {b.isHeadquarters && (
-                          <Badge variant="default" className="text-[10px]">
-                            {t('common.hq')}
-                          </Badge>
-                        )}
-                      </div>
-                    </TableCell>
-                    <TableCell className="text-xs text-muted-foreground">
-                      {b.address ?? '—'}
-                    </TableCell>
-                    <TableCell className="text-xs font-mono">{b.timezone}</TableCell>
-                    <TableCell>
-                      <Badge variant="outline" className="text-[11px]">
-                        {b.isActive ? t('common.active') : t('common.inactive')}
-                      </Badge>
-                    </TableCell>
-                  </TableRow>
-                ))}
-              </TableBody>
-            </Table>
-          </div>
+          <DataTable
+            columns={columns}
+            data={overview.branches}
+            getRowId={(row) => row.id}
+            searchPlaceholder={t('table.searchPlaceholder')}
+            emptyMessage={t('overview.emptyBranches')}
+          />
         </CardContent>
       </Card>
     </div>
