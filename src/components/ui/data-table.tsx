@@ -373,59 +373,63 @@ export function DataTable<TData extends RowData>({
 
   return (
     <div className={cn('space-y-3', className)}>
-      {actionBar && (
-        <div className="flex flex-wrap items-center gap-2">
-          {actionBar}
-        </div>
-      )}
+      {(showToolbar || actionBar) && (
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          {showToolbar && (
+            <div className="flex items-center gap-2">
+              <div className="relative w-44 sm:w-52">
+                <Search className="pointer-events-none absolute left-2.5 top-2 size-3.5 text-muted-foreground" />
+                <Input
+                  placeholder={searchPlaceholder ?? t('table.searchPlaceholder')}
+                  value={globalFilter}
+                  onChange={(e) => table.setGlobalFilter(e.target.value)}
+                  className="h-8 pl-8 text-xs"
+                />
+              </div>
 
-      {showToolbar && (
-        <div className="flex items-center gap-2">
-          <div className="relative w-44 sm:w-52">
-            <Search className="pointer-events-none absolute left-2.5 top-2 size-3.5 text-muted-foreground" />
-            <Input
-              placeholder={searchPlaceholder ?? t('table.searchPlaceholder')}
-              value={globalFilter}
-              onChange={(e) => table.setGlobalFilter(e.target.value)}
-              className="h-8 pl-8 text-xs"
-            />
-          </div>
-
-          {visibleColumns.length > 0 && (
-            <DropdownMenu>
-              <DropdownMenuTrigger asChild>
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="icon"
-                  className="size-8 shrink-0"
-                  aria-label={t('table.toggleColumns')}
-                  title={t('table.toggleColumns')}
-                >
-                  <SlidersHorizontal className="size-3.5" />
-                </Button>
-              </DropdownMenuTrigger>
-              <DropdownMenuContent align="start" className="w-44">
-                <DropdownMenuLabel className="text-xs font-medium">
-                  {t('table.toggleColumns')}
-                </DropdownMenuLabel>
-                <DropdownMenuSeparator />
-                {visibleColumns.map((column) => {
-                  const label = column.columnDef.meta?.label ?? column.id;
-                  return (
-                    <DropdownMenuCheckboxItem
-                      key={column.id}
-                      checked={column.getIsVisible()}
-                      onSelect={(e) => e.preventDefault()}
-                      onCheckedChange={(value) => column.toggleVisibility(Boolean(value))}
-                      className="cursor-pointer text-xs"
+              {visibleColumns.length > 0 && (
+                <DropdownMenu>
+                  <DropdownMenuTrigger asChild>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="icon"
+                      className="size-8 shrink-0"
+                      aria-label={t('table.toggleColumns')}
+                      title={t('table.toggleColumns')}
                     >
-                      {label}
-                    </DropdownMenuCheckboxItem>
-                  );
-                })}
-              </DropdownMenuContent>
-            </DropdownMenu>
+                      <SlidersHorizontal className="size-3.5" />
+                    </Button>
+                  </DropdownMenuTrigger>
+                  <DropdownMenuContent align="start" className="w-44">
+                    <DropdownMenuLabel className="text-xs font-medium">
+                      {t('table.toggleColumns')}
+                    </DropdownMenuLabel>
+                    <DropdownMenuSeparator />
+                    {visibleColumns.map((column) => {
+                      const label = column.columnDef.meta?.label ?? column.id;
+                      return (
+                        <DropdownMenuCheckboxItem
+                          key={column.id}
+                          checked={column.getIsVisible()}
+                          onSelect={(e) => e.preventDefault()}
+                          onCheckedChange={(value) => column.toggleVisibility(Boolean(value))}
+                          className="cursor-pointer text-xs"
+                        >
+                          {label}
+                        </DropdownMenuCheckboxItem>
+                      );
+                    })}
+                  </DropdownMenuContent>
+                </DropdownMenu>
+              )}
+            </div>
+          )}
+
+          {actionBar && (
+            <div className="ml-auto flex flex-wrap items-center gap-2">
+              {actionBar}
+            </div>
           )}
         </div>
       )}
