@@ -407,15 +407,15 @@ export function LandingPage({ isAuthenticated, onNavigate }: LandingPageProps) {
                 <p className="text-sm text-neutral-300 leading-relaxed">{t('landing.split2Desc')}</p>
               </div>
 
-              <div className="grid gap-2.5 sm:grid-cols-2">
+              <div className="flex flex-col gap-2.5">
                 {roadmapModules.map((mod) => {
                   const Icon = mod.icon;
                   return (
                     <div
                       key={mod.name}
-                      className={`flex items-center justify-between gap-3 rounded-2xl border p-4 ${
+                      className={`flex items-center justify-between gap-3 rounded-2xl border px-4 py-3.5 ${
                         mod.active
-                          ? 'sm:col-span-2 border-indigo-400/50 bg-indigo-500/15'
+                          ? 'border-indigo-400/50 bg-indigo-500/15'
                           : 'border-white/10 bg-white/[0.04]'
                       }`}
                     >
@@ -427,10 +427,10 @@ export function LandingPage({ isAuthenticated, onNavigate }: LandingPageProps) {
                         >
                           <Icon className="size-4" />
                         </div>
-                        <span className="text-sm font-medium truncate">{mod.name}</span>
+                        <span className="text-sm font-medium">{mod.name}</span>
                       </div>
                       <span
-                        className={`shrink-0 rounded-full px-2.5 py-0.5 text-[10px] font-mono ${
+                        className={`shrink-0 whitespace-nowrap rounded-full px-2.5 py-0.5 text-[10px] font-mono ${
                           mod.active
                             ? 'bg-white text-neutral-950 font-semibold'
                             : 'bg-white/10 text-neutral-300'
@@ -556,7 +556,7 @@ export function LandingPage({ isAuthenticated, onNavigate }: LandingPageProps) {
         {/* Full-bleed monumental QUBERA wordmark */}
         <p
           aria-hidden="true"
-          className="relative select-none text-center text-[21vw] font-semibold tracking-[-0.06em] leading-[0.82] pb-2 bg-gradient-to-b from-neutral-950 via-neutral-900 to-indigo-700/70 dark:from-white dark:via-white dark:to-indigo-300/60 bg-clip-text text-transparent"
+          className="relative select-none text-center text-[20vw] font-semibold tracking-[-0.06em] leading-[0.95] pb-6 bg-gradient-to-b from-neutral-950 via-neutral-900 to-indigo-700/70 dark:from-white dark:via-white dark:to-indigo-300/60 bg-clip-text text-transparent"
         >
           QUBERA
         </p>

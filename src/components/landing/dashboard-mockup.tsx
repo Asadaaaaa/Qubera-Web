@@ -134,47 +134,74 @@ export function DashboardMockup({ compact = false, className = '' }: DashboardMo
               <p className="text-[10px] uppercase tracking-wider text-neutral-500">
                 {isId ? 'Ringkasan Kehadiran Hari Ini' : 'Today’s Attendance Pulse'}
               </p>
-              <div className="flex items-baseline gap-2.5 mt-0.5">
+              <div className="flex flex-wrap items-baseline gap-2 mt-0.5">
                 <span className="text-3xl sm:text-4xl font-semibold tracking-tight tabular-nums">
                   96.4%
                 </span>
-                <span className="rounded-full bg-emerald-500/12 px-2 py-0.5 text-[10px] font-medium text-emerald-600 dark:text-emerald-400">
+                <span className="whitespace-nowrap rounded-full bg-emerald-500/12 px-2 py-0.5 text-[10px] font-medium text-emerald-600 dark:text-emerald-400">
                   44 / 45 {isId ? 'Hadir' : 'Present'}
                 </span>
               </div>
             </div>
 
-            <div className="flex items-center gap-1.5">
-              <span className="inline-flex items-center gap-1 rounded-full border border-indigo-500/30 bg-indigo-500/10 px-2.5 py-1 text-[10px] font-medium text-indigo-600 dark:text-indigo-300">
-                <MapPin className="size-3" /> 50m {isId ? 'Radius' : 'Radius'}
+            <div className="flex flex-wrap items-center gap-1.5">
+              <span className="whitespace-nowrap inline-flex items-center gap-1 rounded-full border border-indigo-500/30 bg-indigo-500/10 px-2.5 py-1 text-[10px] font-medium text-indigo-600 dark:text-indigo-300">
+                <MapPin className="size-3" /> 50m Radius
               </span>
-              <span className="inline-flex items-center gap-1 rounded-full border border-black/10 dark:border-white/10 px-2.5 py-1 text-[10px] text-neutral-600 dark:text-neutral-300">
+              <span className="whitespace-nowrap inline-flex items-center gap-1 rounded-full border border-black/10 dark:border-white/10 px-2.5 py-1 text-[10px] text-neutral-600 dark:text-neutral-300">
                 <QrCode className="size-3" /> {isId ? 'QR Dinamis' : 'Dynamic QR'}
               </span>
             </div>
           </div>
 
           {/* 3 branch progress cards */}
-          <div className="grid gap-2.5 sm:grid-cols-3">
-            {branches.map((b) => (
-              <div
-                key={b.name}
-                className="rounded-xl border border-black/8 dark:border-white/10 bg-black/[0.02] dark:bg-white/[0.03] p-3 space-y-2"
-              >
-                <div className="flex items-center justify-between text-[11px]">
-                  <span className="font-medium truncate">{b.name}</span>
-                  <span className="font-mono text-[10px] text-neutral-500">{b.present}</span>
+          {compact ? (
+            <div className="space-y-2">
+              {branches.map((b) => (
+                <div
+                  key={b.name}
+                  className="rounded-xl border border-black/8 dark:border-white/10 bg-black/[0.02] dark:bg-white/[0.03] px-3.5 py-2.5 space-y-1.5"
+                >
+                  <div className="flex items-center justify-between gap-3 text-[11px]">
+                    <span className="font-medium whitespace-nowrap">{b.name}</span>
+                    <div className="flex items-center gap-2 shrink-0">
+                      <span className="text-[10px] text-neutral-500 whitespace-nowrap">{b.status}</span>
+                      <span className="font-mono text-[10px] font-medium whitespace-nowrap">{b.present}</span>
+                    </div>
+                  </div>
+                  <div className="h-1.5 w-full rounded-full bg-black/8 dark:bg-white/10 overflow-hidden">
+                    <div
+                      className="h-full rounded-full bg-gradient-to-r from-indigo-500 to-violet-400"
+                      style={{ width: `${b.pct}%` }}
+                    />
+                  </div>
                 </div>
-                <div className="h-1.5 w-full rounded-full bg-black/8 dark:bg-white/10 overflow-hidden">
-                  <div
-                    className="h-full rounded-full bg-gradient-to-r from-indigo-500 to-violet-400"
-                    style={{ width: `${b.pct}%` }}
-                  />
+              ))}
+            </div>
+          ) : (
+            <div className="grid gap-2.5 sm:grid-cols-3">
+              {branches.map((b) => (
+                <div
+                  key={b.name}
+                  className="rounded-xl border border-black/8 dark:border-white/10 bg-black/[0.02] dark:bg-white/[0.03] p-3 space-y-2"
+                >
+                  <div className="flex items-center justify-between gap-2 text-[11px]">
+                    <span className="font-medium truncate">{b.name}</span>
+                    <span className="font-mono text-[10px] text-neutral-500 whitespace-nowrap">
+                      {b.present}
+                    </span>
+                  </div>
+                  <div className="h-1.5 w-full rounded-full bg-black/8 dark:bg-white/10 overflow-hidden">
+                    <div
+                      className="h-full rounded-full bg-gradient-to-r from-indigo-500 to-violet-400"
+                      style={{ width: `${b.pct}%` }}
+                    />
+                  </div>
+                  <p className="text-[10px] text-neutral-500 whitespace-nowrap">{b.status}</p>
                 </div>
-                <p className="text-[10px] text-neutral-500">{b.status}</p>
-              </div>
-            ))}
-          </div>
+              ))}
+            </div>
+          )}
 
           {/* Check-in feed */}
           {!compact && (
