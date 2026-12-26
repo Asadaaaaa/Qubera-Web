@@ -145,41 +145,21 @@ html.lenis body {
   overscroll-behavior: contain;
 }
 
-.reveal-section {
-  opacity: 0;
-  transform: translate3d(0, 32px, 0) scale(0.985);
-  transition:
-    opacity 0.75s cubic-bezier(0.22, 1, 0.36, 1),
-    transform 0.75s cubic-bezier(0.22, 1, 0.36, 1);
-  will-change: opacity, transform;
-}
-
-.reveal-section.is-visible {
-  opacity: 1;
-  transform: translate3d(0, 0, 0) scale(1);
-}
-
-@keyframes qubera-wave-drift {
-  0%,
+@keyframes qubera-marquee {
+  0% {
+    transform: translate3d(0, 0, 0);
+  }
   100% {
-    transform: translate3d(0, 0, 0) scale(1);
-  }
-  50% {
-    transform: translate3d(-10px, 6px, 0) scale(1.02);
+    transform: translate3d(-50%, 0, 0);
   }
 }
 
-.animate-qubera-wave {
-  animation: qubera-wave-drift 16s ease-in-out infinite;
+.animate-qubera-marquee {
+  animation: qubera-marquee 30s linear infinite;
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .animate-qubera-wave {
+  .animate-qubera-marquee {
     animation: none;
-  }
-  .reveal-section {
-    opacity: 1;
-    transform: none;
-    transition: none;
   }
 }

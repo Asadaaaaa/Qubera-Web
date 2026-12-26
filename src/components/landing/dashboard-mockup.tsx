@@ -191,9 +191,11 @@ export function DashboardMockup({ compact = false, className = '' }: DashboardMo
                     className="rounded-lg border border-border bg-card p-2.5 flex flex-col justify-between gap-2 min-w-0"
                   >
                     <div className="flex items-start justify-between gap-1">
-                      <span className="text-[10px] text-muted-foreground truncate">{card.label}</span>
+                      <span className="text-[9.5px] text-muted-foreground leading-tight">
+                        {card.label}
+                      </span>
                       {!compact && (
-                        <span className="shrink-0 inline-flex items-center gap-0.5 rounded-full border border-border px-1.5 py-0.5 text-[8.5px] text-muted-foreground">
+                        <span className="shrink-0 whitespace-nowrap inline-flex items-center gap-0.5 rounded-full border border-border px-1.5 py-0.5 text-[8.5px] text-muted-foreground">
                           <BadgeIcon className="size-2.5" />
                           {card.badge}
                         </span>
