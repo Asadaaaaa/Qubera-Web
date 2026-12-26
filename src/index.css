@@ -155,7 +155,7 @@ html.lenis body {
 }
 
 .animate-qubera-marquee {
-  animation: qubera-marquee 30s linear infinite;
+  animation: qubera-marquee 45s linear infinite;
 }
 
 @media (prefers-reduced-motion: reduce) {

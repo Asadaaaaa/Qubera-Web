@@ -408,7 +408,7 @@ export function LandingPage({ isAuthenticated, onNavigate }: LandingPageProps) {
 
       {/* Floating centered glass pill navbar */}
       <div className="fixed inset-x-0 top-4 z-40 flex justify-center px-4">
-        <header className="hero-nav-pill flex items-center gap-1.5 sm:gap-3 rounded-full border border-border bg-background/80 px-3 py-1.5 backdrop-blur-xl shadow-lg shadow-black/5 dark:shadow-black/50">
+        <header className="hero-nav-pill flex items-center gap-1.5 sm:gap-3 rounded-full border border-border bg-background/88 px-3 py-1.5 backdrop-blur-md shadow-lg shadow-black/5 dark:shadow-black/50">
           <button
             type="button"
             onClick={() => {
@@ -521,7 +521,7 @@ export function LandingPage({ isAuthenticated, onNavigate }: LandingPageProps) {
                 <DashboardMockup />
               </div>
 
-              <div className="hero-callout-pill mt-5 md:mt-0 md:absolute md:-right-4 md:bottom-8 flex items-center gap-4 rounded-2xl border border-border bg-card/90 p-3.5 pl-4 backdrop-blur-xl shadow-2xl">
+              <div className="hero-callout-pill mt-5 md:mt-0 md:absolute md:-right-4 md:bottom-8 flex items-center gap-4 rounded-2xl border border-border bg-card/95 p-3.5 pl-4 backdrop-blur-md shadow-xl">
                 <div className="text-left">
                   <p className="text-[10px] text-muted-foreground">
                     {t('landing.heroCalloutEyebrow')}
@@ -593,7 +593,7 @@ export function LandingPage({ isAuthenticated, onNavigate }: LandingPageProps) {
                   return (
                     <div
                       key={step.num}
-                      className={`kinetic-card-${i} kinetic-card-mobile will-change-transform rounded-2xl border border-border bg-card/92 p-5 backdrop-blur-xl shadow-lg shadow-black/5 dark:shadow-black/40 ${
+                      className={`kinetic-card-${i} kinetic-card-mobile will-change-transform rounded-2xl border border-border bg-card p-5 shadow-md shadow-black/5 dark:shadow-black/40 ${
                         i === 1 ? 'lg:col-start-3' : ''
                       }`}
                     >
@@ -631,7 +631,7 @@ export function LandingPage({ isAuthenticated, onNavigate }: LandingPageProps) {
                   return (
                     <div
                       key={step.num}
-                      className={`kinetic-card-${i + 2} kinetic-card-mobile will-change-transform rounded-2xl border border-border bg-card/92 p-5 backdrop-blur-xl shadow-lg shadow-black/5 dark:shadow-black/40 ${
+                      className={`kinetic-card-${i + 2} kinetic-card-mobile will-change-transform rounded-2xl border border-border bg-card p-5 shadow-md shadow-black/5 dark:shadow-black/40 ${
                         i === 1 ? 'lg:col-start-3' : ''
                       }`}
                     >

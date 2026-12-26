@@ -316,17 +316,17 @@ export function DashboardMockup({ compact = false, className = '' }: DashboardMo
                       Active
                     </span>
                   </div>
-                  {/* Skeleton loading rows */}
+                  {/* Static skeleton rows (zero repaint overhead inside 3D tilt) */}
                   {[0, 1].map((row) => (
                     <div
                       key={row}
                       className="grid grid-cols-[64px_1fr_1fr_58px_60px] gap-2 items-center border-b last:border-b-0 border-border px-3 py-2"
                     >
-                      <span className="h-2.5 w-12 rounded bg-muted animate-pulse" />
-                      <span className="h-2.5 w-28 rounded bg-muted animate-pulse" />
-                      <span className="hidden sm:block h-2.5 w-16 rounded bg-muted animate-pulse" />
-                      <span className="h-3.5 w-11 rounded bg-muted animate-pulse" />
-                      <span className="ml-auto h-3.5 w-11 rounded-full bg-muted animate-pulse" />
+                      <span className="h-2.5 w-12 rounded bg-muted" />
+                      <span className="h-2.5 w-28 rounded bg-muted" />
+                      <span className="hidden sm:block h-2.5 w-16 rounded bg-muted" />
+                      <span className="h-3.5 w-11 rounded bg-muted" />
+                      <span className="ml-auto h-3.5 w-11 rounded-full bg-muted" />
                     </div>
                   ))}
                 </div>
