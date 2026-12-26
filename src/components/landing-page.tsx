@@ -943,18 +943,13 @@ export function LandingPage({ isAuthenticated, onNavigate }: LandingPageProps) {
               {/* Per-Seat Pricing Card + Live Estimator */}
               <div className="rounded-2xl border border-border bg-background p-6 md:p-8 space-y-6 shadow-sm">
                 <div className="flex flex-wrap items-baseline justify-between gap-3 border-b border-border pb-6">
-                  <div>
-                    <div className="flex flex-wrap items-baseline gap-2">
-                      <span className="text-4xl sm:text-5xl font-semibold tracking-[-0.04em] tabular-nums">
-                        {formattedPricePerSeat}
-                      </span>
-                      <span className="text-xs sm:text-sm text-muted-foreground">
-                        {t('landing.pricingPerSeat')}
-                      </span>
-                    </div>
-                    <p className="mt-2 text-xs text-muted-foreground">
-                      {t('landing.pricingMinSeats')}
-                    </p>
+                  <div className="flex flex-wrap items-baseline gap-2">
+                    <span className="text-4xl sm:text-5xl font-semibold tracking-[-0.04em] tabular-nums">
+                      {formattedPricePerSeat}
+                    </span>
+                    <span className="text-xs sm:text-sm text-muted-foreground">
+                      {t('landing.pricingPerSeat')}
+                    </span>
                   </div>
                 </div>
 
