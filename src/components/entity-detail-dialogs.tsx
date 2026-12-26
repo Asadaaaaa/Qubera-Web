@@ -290,12 +290,14 @@ export function BranchDetailDialog({
 
 interface RoleDetailDialogProps {
   role: RoleItem | null;
+  companyName: string;
   permissionCatalog: PermissionCatalogItem[];
   onClose: () => void;
 }
 
 export function RoleDetailDialog({
   role,
+  companyName,
   permissionCatalog,
   onClose
 }: RoleDetailDialogProps) {
@@ -328,12 +330,13 @@ export function RoleDetailDialog({
                   <p className="truncate text-sm font-semibold">{role.name}</p>
                   <p className="font-mono text-xs text-muted-foreground">{role.slug}</p>
                 </div>
-                <Badge
-                  variant={role.isSystem ? 'secondary' : 'default'}
-                  className="shrink-0 text-[10px]"
-                >
-                  {role.isSystem ? t('common.system') : t('common.custom')}
-                </Badge>
+              </div>
+
+              <div className="rounded-md border border-border p-2.5 text-xs">
+                <p className="text-[11px] text-muted-foreground">{t('roles.colCreatedBy')}</p>
+                <p className="mt-0.5 font-medium">
+                  {role.isSystem ? t('common.system') : companyName}
+                </p>
               </div>
 
               {role.description && (

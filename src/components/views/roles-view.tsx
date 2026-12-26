@@ -2,7 +2,6 @@ import { useMemo, useState, type FormEvent } from 'react';
 import { Eye, KeyRound, Plus } from 'lucide-react';
 import { toast } from 'sonner';
 import { RoleDetailDialog } from '@/components/entity-detail-dialogs';
-import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Checkbox } from '@/components/ui/checkbox';
@@ -65,21 +64,17 @@ export function RolesView({ token, companyId, overview, isOnline, onRefresh }: R
         ),
         cell: (info) => info.getValue()
       }),
-      roleCol.accessor((row) => (row.isSystem ? t('common.system') : t('common.custom')), {
-        id: 'type',
-        meta: { label: t('common.type') },
-        header: ({ column }) => (
-          <DataTableColumnHeader column={column} title={t('common.type')} />
-        ),
-        cell: ({ row }) => (
-          <Badge
-            variant={row.original.isSystem ? 'secondary' : 'default'}
-            className="text-[11px]"
-          >
-            {row.original.isSystem ? t('common.system') : t('common.custom')}
-          </Badge>
-        )
-      }),
+      roleCol.accessor(
+        (row) => (row.isSystem ? t('common.system') : overview.company.name),
+        {
+          id: 'createdBy',
+          meta: { label: t('roles.colCreatedBy'), className: 'text-xs text-muted-foreground' },
+          header: ({ column }) => (
+            <DataTableColumnHeader column={column} title={t('roles.colCreatedBy')} />
+          ),
+          cell: (info) => info.getValue()
+        }
+      ),
       roleCol.accessor((row) => row.permissions.length, {
         id: 'permissions',
         meta: { label: t('roles.colPermissions'), className: 'tabular-nums text-xs' },
@@ -122,7 +117,7 @@ export function RolesView({ token, companyId, overview, isOnline, onRefresh }: R
         )
       })
     ],
-    [t]
+    [overview.company.name, t]
   );
 
   function togglePermission(key: string) {
@@ -280,6 +275,7 @@ export function RolesView({ token, companyId, overview, isOnline, onRefresh }: R
 
       <RoleDetailDialog
         role={detailRole}
+        companyName={overview.company.name}
         permissionCatalog={overview.permissionCatalog}
         onClose={() => setDetailRole(null)}
       />
