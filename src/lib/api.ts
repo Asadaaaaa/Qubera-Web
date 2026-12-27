@@ -764,3 +764,51 @@ export async function apiDecideApproval(
   const json = await res.json();
   if (!res.ok) throw new Error(json?.message ?? 'Failed to submit decision');
 }
+
+export type AttendanceStatusType =
+  | 'present'
+  | 'late'
+  | 'permission'
+  | 'sick'
+  | 'day_off'
+  | 'leave'
+  | 'absent';
+
+export async function apiSetAttendanceStatus(
+  token: string,
+  companyId: string,
+  payload: {
+    employeeId: string;
+    workDate: string;
+    status: AttendanceStatusType;
+    reason?: string;
+    photoUrl?: string;
+  }
+): Promise<void> {
+  const res = await fetch(`${API_BASE_URL}/attendance/records`, {
+    method: 'POST',
+    headers: tenantHeaders(token, companyId, true),
+    body: JSON.stringify(payload)
+  });
+  const json = await res.json();
+  if (!res.ok) throw new Error(json?.message ?? 'Failed to save attendance status');
+}
+
+export async function apiSubmitLeaveRequest(
+  token: string,
+  companyId: string,
+  payload: {
+    workDate: string;
+    type: 'permission' | 'sick' | 'leave';
+    reason: string;
+    photoUrl?: string;
+  }
+): Promise<void> {
+  const res = await fetch(`${API_BASE_URL}/attendance/requests`, {
+    method: 'POST',
+    headers: tenantHeaders(token, companyId, true),
+    body: JSON.stringify(payload)
+  });
+  const json = await res.json();
+  if (!res.ok) throw new Error(json?.message ?? 'Failed to submit request');
+}

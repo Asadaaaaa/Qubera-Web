@@ -117,6 +117,16 @@ export function EmployeeWorkspace({
         return t('attendance.status_present');
       case 'late':
         return t('attendance.status_late');
+      case 'permission':
+        return t('attendance.status_permission');
+      case 'sick':
+        return t('attendance.status_sick');
+      case 'day_off':
+        return t('attendance.status_day_off');
+      case 'leave':
+        return t('attendance.status_leave');
+      case 'absent':
+        return t('attendance.status_absent');
       case 'pending_approval':
         return t('attendance.status_pending_approval');
       case 'pending':

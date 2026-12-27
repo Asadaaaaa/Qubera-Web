@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
 import {
   CalendarDays,
   Check,
@@ -7,6 +7,8 @@ import {
   Clock,
   Eye,
   MapPin,
+  Pencil,
+  Plus,
   Users,
   X
 } from 'lucide-react';
@@ -31,14 +33,25 @@ import {
   DialogHeader,
   DialogTitle
 } from '@/components/ui/dialog';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue
+} from '@/components/ui/select';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import {
   apiDecideApproval,
   apiFetchAttendanceOverview,
+  apiSetAttendanceStatus,
   type AttendanceApprovalItem,
   type AttendanceOverviewData,
   type AttendanceRecordItem,
+  type AttendanceStatusType,
   type TenantOverviewData
 } from '@/lib/api';
 import { useI18n } from '@/lib/i18n';
@@ -60,6 +73,11 @@ interface EmployeeMonthlyRecapRow {
   shiftName: string | null;
   present: number;
   late: number;
+  permission: number;
+  sick: number;
+  dayOff: number;
+  leave: number;
+  absent: number;
   pending: number;
   rejected: number;
   totalMinutes: number;
@@ -174,6 +192,43 @@ export function EmployeeMonitorView({
   const [detailApproval, setDetailApproval] = useState<AttendanceApprovalItem | null>(null);
   const [decidingId, setDecidingId] = useState<string | null>(null);
 
+  // Set Status modal state (HR direct entry for Hadir / Izin / Sakit / Libur / Cuti / Alpha)
+  const [setStatusOpen, setSetStatusOpen] = useState(false);
+  const [statusEmpId, setStatusEmpId] = useState('');
+  const [statusDate, setStatusDate] = useState(() => getCurrentJakartaDate());
+  const [statusValue, setStatusValue] = useState<AttendanceStatusType>('permission');
+  const [statusNote, setStatusNote] = useState('');
+  const [statusSubmitting, setStatusSubmitting] = useState(false);
+
+  function openSetStatusModal(employeeId?: string, date?: string) {
+    setStatusEmpId(employeeId ?? overview.employees[0]?.id ?? '');
+    setStatusDate(date ?? selectedDate ?? todayStr);
+    setStatusValue('permission');
+    setStatusNote('');
+    setSetStatusOpen(true);
+  }
+
+  async function handleSaveStatus(e: FormEvent) {
+    e.preventDefault();
+    if (!statusEmpId) return;
+    setStatusSubmitting(true);
+    try {
+      await apiSetAttendanceStatus(token, companyId, {
+        employeeId: statusEmpId,
+        workDate: statusDate,
+        status: statusValue,
+        reason: statusNote.trim() || undefined
+      });
+      toast.success(t('attendance.setStatusSaved'));
+      setSetStatusOpen(false);
+      await loadData();
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : 'Failed to save attendance status');
+    } finally {
+      setStatusSubmitting(false);
+    }
+  }
+
   const loadData = useCallback(async () => {
     setLoading(true);
     try {
@@ -204,6 +259,16 @@ export function EmployeeMonitorView({
         return t('attendance.status_present');
       case 'late':
         return t('attendance.status_late');
+      case 'permission':
+        return t('attendance.status_permission');
+      case 'sick':
+        return t('attendance.status_sick');
+      case 'day_off':
+        return t('attendance.status_day_off');
+      case 'leave':
+        return t('attendance.status_leave');
+      case 'absent':
+        return t('attendance.status_absent');
       case 'pending_approval':
         return t('attendance.status_pending_approval');
       case 'pending':
@@ -214,6 +279,19 @@ export function EmployeeMonitorView({
         return t('attendance.status_rejected');
       default:
         return status;
+    }
+  };
+
+  const requestTypeLabel = (type: string) => {
+    switch (type) {
+      case 'permission':
+        return t('attendance.type_permission');
+      case 'sick':
+        return t('attendance.type_sick');
+      case 'leave':
+        return t('attendance.type_leave');
+      default:
+        return t('attendance.type_out_of_radius');
     }
   };
 
@@ -260,6 +338,11 @@ export function EmployeeMonitorView({
         shiftName: emp.shiftName,
         present: 0,
         late: 0,
+        permission: 0,
+        sick: 0,
+        dayOff: 0,
+        leave: 0,
+        absent: 0,
         pending: 0,
         rejected: 0,
         totalMinutes: 0,
@@ -279,6 +362,11 @@ export function EmployeeMonitorView({
           shiftName: r.shiftName,
           present: 0,
           late: 0,
+          permission: 0,
+          sick: 0,
+          dayOff: 0,
+          leave: 0,
+          absent: 0,
           pending: 0,
           rejected: 0,
           totalMinutes: 0,
@@ -288,6 +376,11 @@ export function EmployeeMonitorView({
       }
       if (r.status === 'present') row.present += 1;
       else if (r.status === 'late') row.late += 1;
+      else if (r.status === 'permission') row.permission += 1;
+      else if (r.status === 'sick') row.sick += 1;
+      else if (r.status === 'day_off') row.dayOff += 1;
+      else if (r.status === 'leave') row.leave += 1;
+      else if (r.status === 'absent') row.absent += 1;
       else if (r.status === 'pending_approval') row.pending += 1;
       else if (r.status === 'rejected') row.rejected += 1;
       row.totalMinutes += recordDurationMinutes(r);
@@ -299,11 +392,16 @@ export function EmployeeMonitorView({
     );
   }, [overview.employees, monthRecords]);
 
-  // Monthly KPI Aggregates
+  // Monthly KPI Aggregates (all 6 presensi types)
   const totalPresentMonth = monthRecords.filter(
     (r) => r.status === 'present' || r.status === 'late'
   ).length;
   const totalLateMonth = monthRecords.filter((r) => r.status === 'late').length;
+  const totalPermissionMonth = monthRecords.filter((r) => r.status === 'permission').length;
+  const totalSickMonth = monthRecords.filter((r) => r.status === 'sick').length;
+  const totalDayOffMonth = monthRecords.filter((r) => r.status === 'day_off').length;
+  const totalLeaveMonth = monthRecords.filter((r) => r.status === 'leave').length;
+  const totalAbsentMonth = monthRecords.filter((r) => r.status === 'absent').length;
   const totalMinutesMonth = monthRecords.reduce((acc, r) => acc + recordDurationMinutes(r), 0);
 
   const selectedDayRecords = recordsByDate.get(selectedDate) ?? [];
@@ -371,33 +469,49 @@ export function EmployeeMonitorView({
       }),
       recapCol.accessor((row) => row.present + row.late, {
         id: 'present',
-        meta: { label: t('monitor.colPresent'), className: 'font-mono text-xs font-medium' },
+        meta: { label: t('attendance.status_present'), className: 'font-mono text-xs font-medium' },
         header: ({ column }) => (
-          <DataTableColumnHeader column={column} title={t('monitor.colPresent')} />
+          <DataTableColumnHeader column={column} title={t('attendance.status_present')} />
         ),
         cell: (info) => info.getValue()
       }),
-      recapCol.accessor('late', {
-        id: 'late',
-        meta: { label: t('monitor.colLate'), className: 'font-mono text-xs' },
+      recapCol.accessor('permission', {
+        id: 'permission',
+        meta: { label: t('attendance.status_permission'), className: 'font-mono text-xs' },
         header: ({ column }) => (
-          <DataTableColumnHeader column={column} title={t('monitor.colLate')} />
+          <DataTableColumnHeader column={column} title={t('attendance.status_permission')} />
         ),
         cell: (info) => info.getValue()
       }),
-      recapCol.accessor('pending', {
-        id: 'pending',
-        meta: { label: t('monitor.colPending'), className: 'font-mono text-xs' },
+      recapCol.accessor('sick', {
+        id: 'sick',
+        meta: { label: t('attendance.status_sick'), className: 'font-mono text-xs' },
         header: ({ column }) => (
-          <DataTableColumnHeader column={column} title={t('monitor.colPending')} />
+          <DataTableColumnHeader column={column} title={t('attendance.status_sick')} />
         ),
         cell: (info) => info.getValue()
       }),
-      recapCol.accessor('rejected', {
-        id: 'rejected',
-        meta: { label: t('monitor.colRejected'), className: 'font-mono text-xs' },
+      recapCol.accessor('dayOff', {
+        id: 'dayOff',
+        meta: { label: t('attendance.status_day_off'), className: 'font-mono text-xs' },
         header: ({ column }) => (
-          <DataTableColumnHeader column={column} title={t('monitor.colRejected')} />
+          <DataTableColumnHeader column={column} title={t('attendance.status_day_off')} />
+        ),
+        cell: (info) => info.getValue()
+      }),
+      recapCol.accessor('leave', {
+        id: 'leave',
+        meta: { label: t('attendance.status_leave'), className: 'font-mono text-xs' },
+        header: ({ column }) => (
+          <DataTableColumnHeader column={column} title={t('attendance.status_leave')} />
+        ),
+        cell: (info) => info.getValue()
+      }),
+      recapCol.accessor('absent', {
+        id: 'absent',
+        meta: { label: t('attendance.status_absent'), className: 'font-mono text-xs' },
+        header: ({ column }) => (
+          <DataTableColumnHeader column={column} title={t('attendance.status_absent')} />
         ),
         cell: (info) => info.getValue()
       }),
@@ -414,18 +528,25 @@ export function EmployeeMonitorView({
         enableHiding: false,
         meta: { label: t('common.actions'), headerClassName: 'text-right w-[64px]', className: 'text-right' },
         header: () => <span>{t('common.actions')}</span>,
-        cell: ({ row }) => (
-          <DataTableRowActions
-            actions={[
-              {
-                id: 'view',
-                label: t('attendance.viewDetails'),
-                icon: <Eye className="size-3.5" />,
-                onSelect: () => setDetailEmployee(row.original)
-              }
-            ]}
-          />
-        )
+        cell: ({ row }) => {
+          const actions = [
+            {
+              id: 'view',
+              label: t('attendance.viewDetails'),
+              icon: <Eye className="size-3.5" />,
+              onSelect: () => setDetailEmployee(row.original)
+            }
+          ];
+          if (canApprove) {
+            actions.push({
+              id: 'set-status',
+              label: t('attendance.setStatusBtn'),
+              icon: <Pencil className="size-3.5" />,
+              onSelect: () => openSetStatusModal(row.original.employeeId, selectedDate)
+            });
+          }
+          return <DataTableRowActions actions={actions} />;
+        }
       })
     ],
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -525,6 +646,16 @@ export function EmployeeMonitorView({
             <div>{row.original.employeeName}</div>
             <div className="text-xs text-muted-foreground font-mono">{row.original.employeeCode}</div>
           </div>
+        )
+      }),
+      approvalCol.accessor('type', {
+        id: 'type',
+        meta: { label: t('attendance.colType'), className: 'text-xs' },
+        header: ({ column }) => <DataTableColumnHeader column={column} title={t('attendance.colType')} />,
+        cell: ({ row }) => (
+          <Badge variant="outline" className="text-[10px]">
+            {requestTypeLabel(row.original.type)}
+          </Badge>
         )
       }),
       approvalCol.accessor('reason', {
@@ -668,6 +799,26 @@ export function EmployeeMonitorView({
             </CardTitle>
           </CardHeader>
         </Card>
+      </div>
+
+      {/* 6 Attendance Types Monthly Breakdown Strip */}
+      <div className="grid grid-cols-3 gap-2 sm:grid-cols-6">
+        {[
+          { label: t('attendance.status_present'), value: totalPresentMonth },
+          { label: t('attendance.status_permission'), value: totalPermissionMonth },
+          { label: t('attendance.status_sick'), value: totalSickMonth },
+          { label: t('attendance.status_day_off'), value: totalDayOffMonth },
+          { label: t('attendance.status_leave'), value: totalLeaveMonth },
+          { label: t('attendance.status_absent'), value: totalAbsentMonth }
+        ].map((item) => (
+          <div
+            key={item.label}
+            className="flex items-center justify-between rounded-lg border bg-card px-3 py-2 text-xs"
+          >
+            <span className="truncate text-muted-foreground">{item.label}</span>
+            <span className="font-mono font-semibold tabular-nums">{item.value}</span>
+          </div>
+        ))}
       </div>
 
       {/* Attendance Calendar Card + Selected Day Breakdown */}
@@ -840,6 +991,18 @@ export function EmployeeMonitorView({
                 data={employeeRecapRows}
                 getRowId={(r) => r.employeeId}
                 onRowClick={(row) => setDetailEmployee(row)}
+                actionBar={
+                  canApprove ? (
+                    <Button
+                      size="sm"
+                      disabled={!isOnline || overview.employees.length === 0}
+                      onClick={() => openSetStatusModal(undefined, selectedDate)}
+                    >
+                      <Plus className="mr-1.5 size-4" />
+                      {t('attendance.setStatusBtn')}
+                    </Button>
+                  ) : undefined
+                }
               />
             </CardContent>
           </Card>
@@ -856,6 +1019,18 @@ export function EmployeeMonitorView({
                 columns={recordColumns}
                 data={monthRecords}
                 onRowClick={(row) => setDetailRecord(row)}
+                actionBar={
+                  canApprove ? (
+                    <Button
+                      size="sm"
+                      disabled={!isOnline || overview.employees.length === 0}
+                      onClick={() => openSetStatusModal(undefined, selectedDate)}
+                    >
+                      <Plus className="mr-1.5 size-4" />
+                      {t('attendance.setStatusBtn')}
+                    </Button>
+                  ) : undefined
+                }
               />
             </CardContent>
           </Card>
@@ -880,6 +1055,82 @@ export function EmployeeMonitorView({
         )}
       </Tabs>
 
+      {/* Set Attendance Status Dialog (HR direct entry for 6 presensi types) */}
+      <Dialog open={setStatusOpen} onOpenChange={setSetStatusOpen}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>{t('attendance.setStatusTitle')}</DialogTitle>
+            <DialogDescription>{t('attendance.setStatusDesc')}</DialogDescription>
+          </DialogHeader>
+          <form onSubmit={handleSaveStatus} className="space-y-3">
+            <div className="space-y-1.5">
+              <Label className="text-xs">{t('attendance.colEmployee')}</Label>
+              <Select value={statusEmpId} onValueChange={setStatusEmpId}>
+                <SelectTrigger size="sm" className="w-full text-xs">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {overview.employees.map((emp) => (
+                    <SelectItem key={emp.id} value={emp.id} className="text-xs">
+                      {emp.name} ({emp.employeeCode})
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+            <div className="grid grid-cols-2 gap-2">
+              <div className="space-y-1.5">
+                <Label className="text-xs">{t('attendance.colDate')}</Label>
+                <Input
+                  type="date"
+                  required
+                  value={statusDate}
+                  onChange={(e) => setStatusDate(e.target.value)}
+                  className="h-8 text-xs"
+                />
+              </div>
+              <div className="space-y-1.5">
+                <Label className="text-xs">{t('common.status')}</Label>
+                <Select
+                  value={statusValue}
+                  onValueChange={(v) => setStatusValue(v as AttendanceStatusType)}
+                >
+                  <SelectTrigger size="sm" className="w-full text-xs">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="present" className="text-xs">{t('attendance.status_present')}</SelectItem>
+                    <SelectItem value="late" className="text-xs">{t('attendance.status_late')}</SelectItem>
+                    <SelectItem value="permission" className="text-xs">{t('attendance.status_permission')}</SelectItem>
+                    <SelectItem value="sick" className="text-xs">{t('attendance.status_sick')}</SelectItem>
+                    <SelectItem value="day_off" className="text-xs">{t('attendance.status_day_off')}</SelectItem>
+                    <SelectItem value="leave" className="text-xs">{t('attendance.status_leave')}</SelectItem>
+                    <SelectItem value="absent" className="text-xs">{t('attendance.status_absent')}</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+            </div>
+            <div className="space-y-1.5">
+              <Label className="text-xs">{t('attendance.noteOptional')}</Label>
+              <Input
+                value={statusNote}
+                onChange={(e) => setStatusNote(e.target.value)}
+                placeholder={t('attendance.reasonPlaceholder')}
+                className="h-8 text-xs"
+              />
+            </div>
+            <DialogFooter>
+              <Button type="button" variant="outline" onClick={() => setSetStatusOpen(false)}>
+                {t('common.cancel')}
+              </Button>
+              <Button type="submit" disabled={statusSubmitting}>
+                {statusSubmitting ? t('common.saving') : t('common.save')}
+              </Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
+
       {/* Per-Employee Monthly Detail Dialog */}
       <Dialog open={Boolean(detailEmployee)} onOpenChange={(o) => !o && setDetailEmployee(null)}>
         <DialogContent className="sm:max-w-md">
@@ -894,26 +1145,32 @@ export function EmployeeMonitorView({
           </DialogHeader>
           {detailEmployee && (
             <div className="space-y-3">
-              <div className="grid grid-cols-4 gap-2 text-center text-xs">
+              <div className="grid grid-cols-3 gap-2 text-center text-xs">
                 <div className="rounded-md border p-2">
-                  <div className="text-[10px] text-muted-foreground">{t('monitor.colPresent')}</div>
+                  <div className="text-[10px] text-muted-foreground">{t('attendance.status_present')}</div>
                   <div className="font-mono text-sm font-semibold">
                     {detailEmployee.present + detailEmployee.late}
                   </div>
                 </div>
                 <div className="rounded-md border p-2">
-                  <div className="text-[10px] text-muted-foreground">{t('monitor.colLate')}</div>
-                  <div className="font-mono text-sm font-semibold">{detailEmployee.late}</div>
+                  <div className="text-[10px] text-muted-foreground">{t('attendance.status_permission')}</div>
+                  <div className="font-mono text-sm font-semibold">{detailEmployee.permission}</div>
                 </div>
                 <div className="rounded-md border p-2">
-                  <div className="text-[10px] text-muted-foreground">{t('monitor.colPending')}</div>
-                  <div className="font-mono text-sm font-semibold">{detailEmployee.pending}</div>
+                  <div className="text-[10px] text-muted-foreground">{t('attendance.status_sick')}</div>
+                  <div className="font-mono text-sm font-semibold">{detailEmployee.sick}</div>
                 </div>
                 <div className="rounded-md border p-2">
-                  <div className="text-[10px] text-muted-foreground">{t('monitor.colHours')}</div>
-                  <div className="font-mono text-sm font-semibold">
-                    {formatHours(detailEmployee.totalMinutes)}
-                  </div>
+                  <div className="text-[10px] text-muted-foreground">{t('attendance.status_day_off')}</div>
+                  <div className="font-mono text-sm font-semibold">{detailEmployee.dayOff}</div>
+                </div>
+                <div className="rounded-md border p-2">
+                  <div className="text-[10px] text-muted-foreground">{t('attendance.status_leave')}</div>
+                  <div className="font-mono text-sm font-semibold">{detailEmployee.leave}</div>
+                </div>
+                <div className="rounded-md border p-2">
+                  <div className="text-[10px] text-muted-foreground">{t('attendance.status_absent')}</div>
+                  <div className="font-mono text-sm font-semibold">{detailEmployee.absent}</div>
                 </div>
               </div>
               {detailEmployee.records.length === 0 ? (

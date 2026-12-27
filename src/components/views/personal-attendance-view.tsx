@@ -1,7 +1,8 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Eye } from 'lucide-react';
+import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
+import { Eye, Plus } from 'lucide-react';
 import { toast } from 'sonner';
 import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import {
   createDataTableColumnHelper,
@@ -14,13 +15,24 @@ import {
   Dialog,
   DialogContent,
   DialogDescription,
+  DialogFooter,
   DialogHeader,
   DialogTitle
 } from '@/components/ui/dialog';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue
+} from '@/components/ui/select';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { CheckInView } from '@/components/views/check-in-view';
 import {
   apiFetchAttendanceOverview,
+  apiSubmitLeaveRequest,
   type AttendanceApprovalItem,
   type AttendanceOverviewData,
   type AttendanceRecordItem,
@@ -58,6 +70,31 @@ export function PersonalAttendanceView({
   const [data, setData] = useState<AttendanceOverviewData | null>(null);
   const [detailRecord, setDetailRecord] = useState<AttendanceRecordItem | null>(null);
   const [detailApproval, setDetailApproval] = useState<AttendanceApprovalItem | null>(null);
+  const [requestOpen, setRequestOpen] = useState(false);
+  const [requestDate, setRequestDate] = useState(() => new Date().toISOString().slice(0, 10));
+  const [requestType, setRequestType] = useState<'permission' | 'sick' | 'leave'>('permission');
+  const [requestReason, setRequestReason] = useState('');
+  const [requestSubmitting, setRequestSubmitting] = useState(false);
+
+  async function handleSubmitRequest(e: FormEvent) {
+    e.preventDefault();
+    setRequestSubmitting(true);
+    try {
+      await apiSubmitLeaveRequest(session.token, companyId, {
+        workDate: requestDate,
+        type: requestType,
+        reason: requestReason.trim()
+      });
+      toast.success(t('attendance.submitRequestSent'));
+      setRequestOpen(false);
+      setRequestReason('');
+      await loadData();
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : 'Failed to submit request');
+    } finally {
+      setRequestSubmitting(false);
+    }
+  }
 
   const loadData = useCallback(async () => {
     try {
@@ -78,6 +115,16 @@ export function PersonalAttendanceView({
         return t('attendance.status_present');
       case 'late':
         return t('attendance.status_late');
+      case 'permission':
+        return t('attendance.status_permission');
+      case 'sick':
+        return t('attendance.status_sick');
+      case 'day_off':
+        return t('attendance.status_day_off');
+      case 'leave':
+        return t('attendance.status_leave');
+      case 'absent':
+        return t('attendance.status_absent');
       case 'pending_approval':
         return t('attendance.status_pending_approval');
       case 'pending':
@@ -88,6 +135,19 @@ export function PersonalAttendanceView({
         return t('attendance.status_rejected');
       default:
         return status;
+    }
+  };
+
+  const requestTypeLabel = (type: string) => {
+    switch (type) {
+      case 'permission':
+        return t('attendance.type_permission');
+      case 'sick':
+        return t('attendance.type_sick');
+      case 'leave':
+        return t('attendance.type_leave');
+      default:
+        return t('attendance.type_out_of_radius');
     }
   };
 
@@ -176,6 +236,16 @@ export function PersonalAttendanceView({
         meta: { label: t('attendance.colDate'), className: 'font-mono text-xs' },
         header: ({ column }) => <DataTableColumnHeader column={column} title={t('attendance.colDate')} />,
         cell: (info) => info.getValue()
+      }),
+      approvalCol.accessor('type', {
+        id: 'type',
+        meta: { label: t('attendance.colType'), className: 'text-xs' },
+        header: ({ column }) => <DataTableColumnHeader column={column} title={t('attendance.colType')} />,
+        cell: ({ row }) => (
+          <Badge variant="outline" className="text-[10px]">
+            {requestTypeLabel(row.original.type)}
+          </Badge>
+        )
       }),
       approvalCol.accessor('reason', {
         id: 'reason',
@@ -269,6 +339,19 @@ export function PersonalAttendanceView({
                 columns={approvalColumns}
                 data={myApprovals}
                 onRowClick={(row) => setDetailApproval(row)}
+                actionBar={
+                  <Button
+                    size="sm"
+                    disabled={!isOnline}
+                    onClick={() => {
+                      setRequestDate(data?.today ?? new Date().toISOString().slice(0, 10));
+                      setRequestOpen(true);
+                    }}
+                  >
+                    <Plus className="mr-1.5 size-4" />
+                    {t('attendance.submitRequestBtn')}
+                  </Button>
+                }
               />
             </CardContent>
           </Card>
@@ -307,6 +390,71 @@ export function PersonalAttendanceView({
               )}
             </div>
           )}
+        </DialogContent>
+      </Dialog>
+
+      {/* Submit Request Dialog (Izin / Sakit / Cuti) */}
+      <Dialog open={requestOpen} onOpenChange={setRequestOpen}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>{t('attendance.submitRequestTitle')}</DialogTitle>
+            <DialogDescription>{t('attendance.submitRequestDesc')}</DialogDescription>
+          </DialogHeader>
+          <form onSubmit={handleSubmitRequest} className="space-y-3">
+            <div className="grid grid-cols-2 gap-2">
+              <div className="space-y-1.5">
+                <Label className="text-xs">{t('attendance.colDate')}</Label>
+                <Input
+                  type="date"
+                  required
+                  value={requestDate}
+                  onChange={(e) => setRequestDate(e.target.value)}
+                  className="h-8 text-xs"
+                />
+              </div>
+              <div className="space-y-1.5">
+                <Label className="text-xs">{t('attendance.requestTypeLabel')}</Label>
+                <Select
+                  value={requestType}
+                  onValueChange={(v) => setRequestType(v as 'permission' | 'sick' | 'leave')}
+                >
+                  <SelectTrigger size="sm" className="w-full text-xs">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="permission" className="text-xs">
+                      {t('attendance.status_permission')}
+                    </SelectItem>
+                    <SelectItem value="sick" className="text-xs">
+                      {t('attendance.status_sick')}
+                    </SelectItem>
+                    <SelectItem value="leave" className="text-xs">
+                      {t('attendance.status_leave')}
+                    </SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+            </div>
+            <div className="space-y-1.5">
+              <Label className="text-xs">{t('attendance.reasonLabel')} *</Label>
+              <Input
+                required
+                minLength={3}
+                value={requestReason}
+                onChange={(e) => setRequestReason(e.target.value)}
+                placeholder={t('attendance.reasonPlaceholder')}
+                className="h-8 text-xs"
+              />
+            </div>
+            <DialogFooter>
+              <Button type="button" variant="outline" onClick={() => setRequestOpen(false)}>
+                {t('common.cancel')}
+              </Button>
+              <Button type="submit" disabled={requestSubmitting}>
+                {requestSubmitting ? t('common.saving') : t('common.save')}
+              </Button>
+            </DialogFooter>
+          </form>
         </DialogContent>
       </Dialog>
 
