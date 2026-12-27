@@ -196,6 +196,8 @@ const en = {
   'nav.employees': 'Employees',
   'nav.roles': 'Roles & Permissions',
   'nav.attendance': 'Attendance',
+  'nav.hrMonitor': 'Monitor',
+  'nav.hrAttendanceSettings': 'Attendance Settings',
   'nav.attendanceRecords': 'Records',
   'nav.attendanceApprovals': 'Approvals',
   'nav.attendanceLocations': 'Locations',
@@ -255,6 +257,8 @@ const en = {
   'title.employees': 'Employees',
   'title.roles': 'Roles & Permissions',
   'title.attendance': 'Attendance',
+  'title.hrMonitor': 'Attendance Monitor',
+  'title.hrAttendanceSettings': 'Attendance Settings',
   'title.attendanceRecords': 'Attendance Records',
   'title.attendanceApprovals': 'Attendance Approvals',
   'title.attendanceLocations': 'Attendance Locations',
@@ -596,7 +600,17 @@ const en = {
   'attendance.mapCheckInHint': 'Drag the hollow pin or click the map to adjust your position.',
   'attendance.mapSearchPlaceholder': 'Search place or street (e.g. Jl. Lorem Ipsum)...',
   'attendance.mapSearchEmpty': 'No places found.',
-  'attendance.mapSearchError': 'Map search unavailable. Try clicking the map directly.'
+  'attendance.mapSearchError': 'Map search unavailable. Try clicking the map directly.',
+
+  // Personal Overview
+  'personal.welcome': 'Hello, {name}',
+  'personal.openAttendance': 'Open Attendance',
+  'personal.kpiPresentMonth': 'Present This Month',
+  'personal.kpiMyPending': 'My Pending Approvals',
+  'personal.recentTitle': 'Recent Attendance',
+  'personal.recentDesc': 'Your latest recorded check-in and check-out activity.',
+  'personal.recentEmpty': 'No attendance history yet.',
+  'personal.viewAll': 'View all'
 } as const;
 
 export type TranslationKey = keyof typeof en;
@@ -793,6 +807,8 @@ const id: Record<TranslationKey, string> = {
   'nav.employees': 'Pegawai',
   'nav.roles': 'Roles & Permissions',
   'nav.attendance': 'Kehadiran',
+  'nav.hrMonitor': 'Monitor',
+  'nav.hrAttendanceSettings': 'Setting Kehadiran',
   'nav.attendanceRecords': 'Riwayat',
   'nav.attendanceApprovals': 'Approval',
   'nav.attendanceLocations': 'Lokasi',
@@ -852,6 +868,8 @@ const id: Record<TranslationKey, string> = {
   'title.employees': 'Pegawai',
   'title.roles': 'Roles & Permissions',
   'title.attendance': 'Kehadiran',
+  'title.hrMonitor': 'Monitor Kehadiran',
+  'title.hrAttendanceSettings': 'Setting Kehadiran',
   'title.attendanceRecords': 'Riwayat Kehadiran',
   'title.attendanceApprovals': 'Approval Kehadiran',
   'title.attendanceLocations': 'Lokasi Absen',
@@ -1193,7 +1211,17 @@ const id: Record<TranslationKey, string> = {
   'attendance.mapCheckInHint': 'Geser pin berlubang atau klik peta untuk menyesuaikan posisi.',
   'attendance.mapSearchPlaceholder': 'Cari lokasi atau jalan (mis. Jl. Lorem Ipsum)...',
   'attendance.mapSearchEmpty': 'Lokasi tidak ditemukan.',
-  'attendance.mapSearchError': 'Pencarian peta tidak tersedia. Klik peta secara langsung.'
+  'attendance.mapSearchError': 'Pencarian peta tidak tersedia. Klik peta secara langsung.',
+
+  // Personal Overview
+  'personal.welcome': 'Halo, {name}',
+  'personal.openAttendance': 'Buka Kehadiran',
+  'personal.kpiPresentMonth': 'Hadir Bulan Ini',
+  'personal.kpiMyPending': 'Pengajuan Menunggu',
+  'personal.recentTitle': 'Riwayat Terbaru',
+  'personal.recentDesc': 'Aktivitas check-in dan check-out terakhir Anda.',
+  'personal.recentEmpty': 'Belum ada riwayat kehadiran.',
+  'personal.viewAll': 'Lihat semua'
 };
 
 const dictionaries: Record<Locale, Record<TranslationKey, string>> = { en, id };

@@ -61,6 +61,7 @@ import {
 import { useI18n } from '@/lib/i18n';
 
 export type AttendanceManagementTab = 'records' | 'approvals' | 'locations' | 'shifts';
+export type AttendanceManagementMode = 'monitor' | 'settings';
 
 interface AttendanceViewProps {
   token: string;
@@ -68,7 +69,7 @@ interface AttendanceViewProps {
   overview: TenantOverviewData;
   permissions: string[];
   isOnline: boolean;
-  initialTab?: AttendanceManagementTab;
+  mode: AttendanceManagementMode;
 }
 
 function formatTimeShort(iso: string | null): string {
@@ -89,19 +90,20 @@ export function AttendanceView({
   overview,
   permissions,
   isOnline,
-  initialTab = 'records'
+  mode
 }: AttendanceViewProps) {
   const { t } = useI18n();
   const canManageLocations = permissions.includes('branches:manage');
   const canApprove = permissions.includes('attendance:approve');
 
+  const defaultTab: AttendanceManagementTab = mode === 'settings' ? 'locations' : 'records';
   const [data, setData] = useState<AttendanceOverviewData | null>(null);
   const [loading, setLoading] = useState(true);
-  const [activeTab, setActiveTab] = useState<AttendanceManagementTab>(initialTab);
+  const [activeTab, setActiveTab] = useState<AttendanceManagementTab>(defaultTab);
 
   useEffect(() => {
-    setActiveTab(initialTab);
-  }, [initialTab]);
+    setActiveTab(mode === 'settings' ? 'locations' : 'records');
+  }, [mode]);
 
   // Modals
   const [addLocationOpen, setAddLocationOpen] = useState(false);
@@ -624,47 +626,54 @@ export function AttendanceView({
 
   return (
     <div className="w-full min-w-0 p-4 lg:p-6 space-y-6">
-      <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
-        <Card className="py-3.5">
-          <CardHeader className="px-4 pb-0">
-            <CardDescription className="text-xs">{t('attendance.kpiLocations')}</CardDescription>
-            <CardTitle className="text-xl font-semibold tabular-nums">{locations.length}</CardTitle>
-          </CardHeader>
-        </Card>
-        <Card className="py-3.5">
-          <CardHeader className="px-4 pb-0">
-            <CardDescription className="text-xs">{t('attendance.kpiPresent')}</CardDescription>
-            <CardTitle className="text-xl font-semibold tabular-nums">{presentToday}</CardTitle>
-          </CardHeader>
-        </Card>
-        <Card className="py-3.5">
-          <CardHeader className="px-4 pb-0">
-            <CardDescription className="text-xs">{t('attendance.kpiPending')}</CardDescription>
-            <CardTitle className="text-xl font-semibold tabular-nums">{pendingCount}</CardTitle>
-          </CardHeader>
-        </Card>
-        <Card className="py-3.5">
-          <CardHeader className="px-4 pb-0">
-            <CardDescription className="text-xs">{t('attendance.kpiShifts')}</CardDescription>
-            <CardTitle className="text-xl font-semibold tabular-nums">{shifts.length}</CardTitle>
-          </CardHeader>
-        </Card>
-      </div>
+      {mode === 'monitor' && (
+        <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
+          <Card className="py-3.5">
+            <CardHeader className="px-4 pb-0">
+              <CardDescription className="text-xs">{t('attendance.kpiPresent')}</CardDescription>
+              <CardTitle className="text-xl font-semibold tabular-nums">{presentToday}</CardTitle>
+            </CardHeader>
+          </Card>
+          <Card className="py-3.5">
+            <CardHeader className="px-4 pb-0">
+              <CardDescription className="text-xs">{t('attendance.kpiPending')}</CardDescription>
+              <CardTitle className="text-xl font-semibold tabular-nums">{pendingCount}</CardTitle>
+            </CardHeader>
+          </Card>
+          <Card className="py-3.5">
+            <CardHeader className="px-4 pb-0">
+              <CardDescription className="text-xs">{t('attendance.kpiLocations')}</CardDescription>
+              <CardTitle className="text-xl font-semibold tabular-nums">{locations.length}</CardTitle>
+            </CardHeader>
+          </Card>
+          <Card className="py-3.5">
+            <CardHeader className="px-4 pb-0">
+              <CardDescription className="text-xs">{t('attendance.kpiShifts')}</CardDescription>
+              <CardTitle className="text-xl font-semibold tabular-nums">{shifts.length}</CardTitle>
+            </CardHeader>
+          </Card>
+        </div>
+      )}
 
       <Tabs value={activeTab} onValueChange={(v) => setActiveTab(v as AttendanceManagementTab)} className="space-y-4">
         <TabsList className="flex h-auto w-full flex-nowrap justify-start gap-1 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden sm:w-fit">
-          <TabsTrigger value="records">{t('attendance.tabRecords')}</TabsTrigger>
-          {canApprove && (
-            <TabsTrigger value="approvals">
-              {t('attendance.tabApprovals')}
-              {pendingCount > 0 ? ` (${pendingCount})` : ''}
-            </TabsTrigger>
-          )}
-          {canManageLocations && (
+          {mode === 'monitor' ? (
             <>
-              <TabsTrigger value="locations">{t('attendance.tabLocations')}</TabsTrigger>
-              <TabsTrigger value="shifts">{t('attendance.tabShifts')}</TabsTrigger>
+              <TabsTrigger value="records">{t('attendance.tabRecords')}</TabsTrigger>
+              {canApprove && (
+                <TabsTrigger value="approvals">
+                  {t('attendance.tabApprovals')}
+                  {pendingCount > 0 ? ` (${pendingCount})` : ''}
+                </TabsTrigger>
+              )}
             </>
+          ) : (
+            canManageLocations && (
+              <>
+                <TabsTrigger value="locations">{t('attendance.tabLocations')}</TabsTrigger>
+                <TabsTrigger value="shifts">{t('attendance.tabShifts')}</TabsTrigger>
+              </>
+            )
           )}
         </TabsList>
 

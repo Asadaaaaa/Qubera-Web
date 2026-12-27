@@ -9,10 +9,11 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { AccountView } from '@/components/views/account-view';
 import { AttendanceView } from '@/components/views/attendance-view';
 import { BranchesView } from '@/components/views/branches-view';
-import { CheckInView } from '@/components/views/check-in-view';
 import { EmployeeWorkspace } from '@/components/views/employee-workspace';
 import { EmployeesView } from '@/components/views/employees-view';
 import { OverviewView } from '@/components/views/overview-view';
+import { PersonalAttendanceView } from '@/components/views/personal-attendance-view';
+import { PersonalOverviewView } from '@/components/views/personal-overview-view';
 import { RoadmapView } from '@/components/views/roadmap-view';
 import { RolesView } from '@/components/views/roles-view';
 import {
@@ -198,14 +199,22 @@ export default function App() {
             </div>
             <Skeleton className="h-64 w-full rounded-xl" />
           </div>
-        ) : activeSection === 'check-in' ? (
-          <CheckInView
-            token={session.token}
+        ) : activeSection === 'personal-overview' ? (
+          <PersonalOverviewView
+            session={session}
             companyId={overview.company.id}
+            companyName={overview.company.name}
+            onGoToAttendance={() => setActiveSection('personal-attendance')}
+          />
+        ) : activeSection === 'personal-attendance' ? (
+          <PersonalAttendanceView
+            session={session}
+            companyId={overview.company.id}
+            companyName={overview.company.name}
             isOnline={isOnline}
-            onOpenLocations={
+            onOpenSettings={
               permissions.includes('branches:manage')
-                ? () => setActiveSection('attendance-locations')
+                ? () => setActiveSection('hr-attendance-settings')
                 : undefined
             }
           />
@@ -236,26 +245,23 @@ export default function App() {
             isOnline={isOnline}
             onRefresh={refreshOverview}
           />
-        ) : activeSection === 'attendance' ||
-          activeSection === 'attendance-records' ||
-          activeSection === 'attendance-approvals' ||
-          activeSection === 'attendance-locations' ||
-          activeSection === 'attendance-shifts' ? (
+        ) : activeSection === 'hr-monitor' ? (
           <AttendanceView
             token={session.token}
             companyId={overview.company.id}
             overview={overview}
             permissions={permissions}
             isOnline={isOnline}
-            initialTab={
-              activeSection === 'attendance-approvals'
-                ? 'approvals'
-                : activeSection === 'attendance-locations'
-                  ? 'locations'
-                  : activeSection === 'attendance-shifts'
-                    ? 'shifts'
-                    : 'records'
-            }
+            mode="monitor"
+          />
+        ) : activeSection === 'hr-attendance-settings' ? (
+          <AttendanceView
+            token={session.token}
+            companyId={overview.company.id}
+            overview={overview}
+            permissions={permissions}
+            isOnline={isOnline}
+            mode="settings"
           />
         ) : activeSection === 'account' ? (
           <AccountView session={session} overview={overview} />

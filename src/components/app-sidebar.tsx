@@ -1,10 +1,10 @@
 import {
+  Activity,
   BadgeCheck,
   Building2,
   CalendarClock,
   ChevronRight,
   ChevronsUpDown,
-  Clock,
   GitBranch,
   KeyRound,
   Languages,
@@ -12,6 +12,7 @@ import {
   LogOut,
   Moon,
   ShieldCheck,
+  SlidersHorizontal,
   Sun,
   UserCheck,
   Users,
@@ -56,16 +57,14 @@ import type { SessionData } from '@/lib/api';
 import { useI18n, type TranslationKey } from '@/lib/i18n';
 
 export type NavSection =
-  | 'check-in'
+  | 'personal-overview'
+  | 'personal-attendance'
   | 'overview'
   | 'branches'
   | 'employees'
   | 'roles'
-  | 'attendance'
-  | 'attendance-records'
-  | 'attendance-approvals'
-  | 'attendance-locations'
-  | 'attendance-shifts'
+  | 'hr-monitor'
+  | 'hr-attendance-settings'
   | 'payroll'
   | 'billing'
   | 'inbox'
@@ -74,16 +73,14 @@ export type NavSection =
   | 'account';
 
 export const navSectionGroupKey: Partial<Record<NavSection, TranslationKey>> = {
-  'check-in': 'nav.groupPersonal',
+  'personal-overview': 'nav.groupPersonal',
+  'personal-attendance': 'nav.groupPersonal',
   overview: 'nav.groupOrganization',
   branches: 'nav.groupOrganization',
   employees: 'nav.groupOrganization',
   roles: 'nav.groupOrganization',
-  attendance: 'nav.groupAttendance',
-  'attendance-records': 'nav.groupAttendance',
-  'attendance-approvals': 'nav.groupAttendance',
-  'attendance-locations': 'nav.groupAttendance',
-  'attendance-shifts': 'nav.groupAttendance',
+  'hr-monitor': 'nav.groupOperations',
+  'hr-attendance-settings': 'nav.groupOperations',
   payroll: 'nav.groupOperations'
 };
 
@@ -117,7 +114,8 @@ const navGroups: NavGroupConfig[] = [
     icon: UserCheck,
     defaultOpen: true,
     items: [
-      { id: 'check-in', labelKey: 'nav.checkIn', icon: Clock, badge: 'v1.0.1' }
+      { id: 'personal-overview', labelKey: 'nav.overview', icon: LayoutDashboard },
+      { id: 'personal-attendance', labelKey: 'nav.attendance', icon: CalendarClock, badge: 'v1.0.1' }
     ]
   },
   {
@@ -133,23 +131,13 @@ const navGroups: NavGroupConfig[] = [
     ]
   },
   {
-    key: 'attendance',
-    labelKey: 'nav.groupAttendance',
-    icon: CalendarClock,
-    defaultOpen: true,
-    items: [
-      { id: 'attendance-records', labelKey: 'nav.attendanceRecords', icon: CalendarClock, requiredPermission: 'attendance:approve' },
-      { id: 'attendance-approvals', labelKey: 'nav.attendanceApprovals', icon: CalendarClock, requiredPermission: 'attendance:approve' },
-      { id: 'attendance-locations', labelKey: 'nav.attendanceLocations', icon: CalendarClock, requiredPermission: 'branches:manage' },
-      { id: 'attendance-shifts', labelKey: 'nav.attendanceShifts', icon: CalendarClock, requiredPermission: 'branches:manage' }
-    ]
-  },
-  {
     key: 'operations',
     labelKey: 'nav.groupOperations',
     icon: Users,
     defaultOpen: true,
     items: [
+      { id: 'hr-monitor', labelKey: 'nav.hrMonitor', icon: Activity, requiredPermission: 'attendance:approve' },
+      { id: 'hr-attendance-settings', labelKey: 'nav.hrAttendanceSettings', icon: SlidersHorizontal, requiredPermission: 'branches:manage' },
       { id: 'payroll', labelKey: 'nav.payroll', icon: Wallet, badge: 'v1.0.2', requiredPermission: 'employees:read' }
     ]
   }

@@ -24,16 +24,14 @@ import { SidebarTrigger } from '@/components/ui/sidebar';
 import { useI18n, type TranslationKey } from '@/lib/i18n';
 
 const sectionTitleKeys: Record<NavSection, TranslationKey> = {
-  'check-in': 'title.checkIn',
+  'personal-overview': 'title.overview',
+  'personal-attendance': 'title.attendance',
   overview: 'title.overview',
   branches: 'title.branches',
   employees: 'title.employees',
   roles: 'title.roles',
-  attendance: 'title.attendance',
-  'attendance-records': 'title.attendanceRecords',
-  'attendance-approvals': 'title.attendanceApprovals',
-  'attendance-locations': 'title.attendanceLocations',
-  'attendance-shifts': 'title.attendanceShifts',
+  'hr-monitor': 'title.hrMonitor',
+  'hr-attendance-settings': 'title.hrAttendanceSettings',
   payroll: 'title.payroll',
   billing: 'title.billing',
   inbox: 'title.inbox',

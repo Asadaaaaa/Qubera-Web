@@ -1,6 +1,5 @@
 import {
   Bell,
-  CalendarClock,
   CheckCircle2,
   CreditCard,
   Megaphone,
@@ -16,7 +15,7 @@ import { useI18n, type TranslationKey } from '@/lib/i18n';
 interface RoadmapViewProps {
   section: Extract<
     NavSection,
-    'attendance' | 'payroll' | 'billing' | 'inbox' | 'announcements' | 'settings'
+    'payroll' | 'billing' | 'inbox' | 'announcements' | 'settings'
   >;
   overview: TenantOverviewData;
 }
@@ -24,25 +23,13 @@ interface RoadmapViewProps {
 const config: Record<
   Exclude<RoadmapViewProps['section'], 'billing'>,
   {
-    icon: typeof CalendarClock;
+    icon: typeof Wallet;
     badgeKey: TranslationKey;
     titleKey: TranslationKey;
     descKey: TranslationKey;
     itemKeys: TranslationKey[];
   }
 > = {
-  attendance: {
-    icon: CalendarClock,
-    badgeKey: 'roadmap.p1Badge',
-    titleKey: 'roadmap.attendanceTitle',
-    descKey: 'roadmap.attendanceDesc',
-    itemKeys: [
-      'roadmap.attendanceItem1',
-      'roadmap.attendanceItem2',
-      'roadmap.attendanceItem3',
-      'roadmap.attendanceItem4'
-    ]
-  },
   payroll: {
     icon: Wallet,
     badgeKey: 'roadmap.p2Badge',

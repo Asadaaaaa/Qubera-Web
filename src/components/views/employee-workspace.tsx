@@ -42,6 +42,7 @@ import {
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { AccountView } from '@/components/views/account-view';
 import { CheckInView } from '@/components/views/check-in-view';
+import { PersonalOverviewView } from '@/components/views/personal-overview-view';
 import {
   apiFetchAttendanceOverview,
   type AttendanceApprovalItem,
@@ -88,7 +89,7 @@ export function EmployeeWorkspace({
 }: EmployeeWorkspaceProps) {
   const { theme, toggleTheme } = useTheme();
   const { locale, setLocale, t } = useI18n();
-  const [activeTab, setActiveTab] = useState('check-in');
+  const [activeTab, setActiveTab] = useState('overview');
   const [attendance, setAttendance] = useState<AttendanceOverviewData | null>(null);
   const [loading, setLoading] = useState(true);
   const [detailRecord, setDetailRecord] = useState<AttendanceRecordItem | null>(null);
@@ -349,6 +350,7 @@ export function EmployeeWorkspace({
       <main className="mx-auto w-full max-w-3xl flex-1 p-4 sm:p-6">
         <Tabs value={activeTab} onValueChange={setActiveTab} className="space-y-4">
           <TabsList className="flex h-auto w-full flex-nowrap justify-start gap-1 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden sm:w-fit">
+            <TabsTrigger value="overview">{t('nav.overview')}</TabsTrigger>
             <TabsTrigger value="check-in">{t('attendance.tabClock')}</TabsTrigger>
             <TabsTrigger value="history">{t('attendance.tabMyHistory')}</TabsTrigger>
             <TabsTrigger value="approvals">
@@ -357,6 +359,17 @@ export function EmployeeWorkspace({
             </TabsTrigger>
             <TabsTrigger value="account">{t('account.navAccount')}</TabsTrigger>
           </TabsList>
+
+          <TabsContent value="overview">
+            <PersonalOverviewView
+              session={session}
+              companyId={overview.company.id}
+              companyName={overview.company.name}
+              onGoToAttendance={() => setActiveTab('check-in')}
+              externalData={attendance}
+              embedded
+            />
+          </TabsContent>
 
           <TabsContent value="check-in">
             <CheckInView
