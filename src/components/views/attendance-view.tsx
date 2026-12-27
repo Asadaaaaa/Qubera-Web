@@ -3,6 +3,7 @@ import {
   Check,
   Eye,
   LocateFixed,
+  Pencil,
   Plus,
   QrCode,
   Trash2,
@@ -44,6 +45,7 @@ import {
   apiAddLocationIp,
   apiCreateAttendanceLocation,
   apiCreateShift,
+  apiUpdateShift,
   apiDecideApproval,
   apiDeleteAttendanceLocation,
   apiDeleteLocationIp,
@@ -132,15 +134,104 @@ export function AttendanceView({
   const [newIpLabel, setNewIpLabel] = useState('');
   const [ipSubmitting, setIpSubmitting] = useState(false);
 
-  // Add Shift form
+  // Add / Edit Shift form (flexible masterdata)
+  const [editingShiftId, setEditingShiftId] = useState<string | null>(null);
   const [shiftName, setShiftName] = useState('');
   const [shiftCode, setShiftCode] = useState('');
+  const [shiftDayMode, setShiftDayMode] = useState<'fixed' | 'flexible'>('fixed');
+  const [shiftWorkDays, setShiftWorkDays] = useState<number[]>([1, 2, 3, 4, 5]);
+  const [shiftTargetDays, setShiftTargetDays] = useState('5');
+  const [shiftTimeMode, setShiftTimeMode] = useState<'fixed' | 'flexible'>('fixed');
   const [shiftCheckInOpen, setShiftCheckInOpen] = useState('08:45');
   const [shiftCheckInClose, setShiftCheckInClose] = useState('09:15');
   const [shiftStart, setShiftStart] = useState('09:00');
   const [shiftEnd, setShiftEnd] = useState('17:00');
-  const [shiftOvernight, setShiftOvernight] = useState(false);
+  const [shiftTargetHours, setShiftTargetHours] = useState('8');
+  const [shiftBreakMinutes, setShiftBreakMinutes] = useState('0');
   const [shiftSubmitting, setShiftSubmitting] = useState(false);
+
+  const dayLabels: Array<{ day: number; label: string }> = [
+    { day: 1, label: t('attendance.day1') },
+    { day: 2, label: t('attendance.day2') },
+    { day: 3, label: t('attendance.day3') },
+    { day: 4, label: t('attendance.day4') },
+    { day: 5, label: t('attendance.day5') },
+    { day: 6, label: t('attendance.day6') },
+    { day: 7, label: t('attendance.day7') }
+  ];
+
+  function openAddShiftModal() {
+    setEditingShiftId(null);
+    setShiftName('');
+    setShiftCode('');
+    setShiftDayMode('fixed');
+    setShiftWorkDays([1, 2, 3, 4, 5]);
+    setShiftTargetDays('5');
+    setShiftTimeMode('fixed');
+    setShiftCheckInOpen('08:45');
+    setShiftCheckInClose('09:15');
+    setShiftStart('09:00');
+    setShiftEnd('17:00');
+    setShiftTargetHours('8');
+    setShiftBreakMinutes('0');
+    setAddShiftOpen(true);
+  }
+
+  function openEditShiftModal(shift: ShiftItem) {
+    setEditingShiftId(shift.id);
+    setShiftName(shift.name);
+    setShiftCode(shift.code);
+    setShiftDayMode(shift.dayMode === 'flexible' ? 'flexible' : 'fixed');
+    setShiftWorkDays(
+      Array.isArray(shift.workDays) && shift.workDays.length > 0
+        ? shift.workDays
+        : [1, 2, 3, 4, 5]
+    );
+    setShiftTargetDays(String(shift.targetDaysPerWeek ?? 5));
+    setShiftTimeMode(shift.timeMode === 'flexible' ? 'flexible' : 'fixed');
+    setShiftCheckInOpen(shift.checkInOpenTime ?? '08:45');
+    setShiftCheckInClose(shift.checkInCloseTime ?? '09:15');
+    setShiftStart(shift.startTime ?? '09:00');
+    setShiftEnd(shift.endTime ?? '17:00');
+    setShiftTargetHours(String(Math.round(((shift.targetWorkMinutes ?? 480) / 60) * 10) / 10));
+    setShiftBreakMinutes(String(shift.breakMinutes ?? 0));
+    setAddShiftOpen(true);
+  }
+
+  function toggleWorkDay(day: number) {
+    setShiftWorkDays((prev) => {
+      if (prev.includes(day)) {
+        return prev.length > 1 ? prev.filter((d) => d !== day) : prev;
+      }
+      return [...prev, day].sort((a, b) => a - b);
+    });
+  }
+
+  function formatShiftDays(shift: ShiftItem): string {
+    if (shift.dayMode === 'flexible') {
+      return t('attendance.targetDaysUnit', { count: shift.targetDaysPerWeek });
+    }
+    const sorted = [...(shift.workDays ?? [1, 2, 3, 4, 5])].sort((a, b) => a - b);
+    if (sorted.length === 7) return dayLabels.map((d) => d.label).join(', ');
+    return sorted
+      .map((d) => dayLabels.find((item) => item.day === d)?.label ?? String(d))
+      .join(', ');
+  }
+
+  function formatShiftSchedule(shift: ShiftItem): string {
+    if (shift.timeMode === 'flexible') {
+      const hours = Math.round(((shift.targetWorkMinutes ?? 480) / 60) * 10) / 10;
+      return t('attendance.targetHoursUnit', { hours });
+    }
+    const windowPart =
+      shift.checkInOpenTime && shift.checkInCloseTime
+        ? ` (${shift.checkInOpenTime}–${shift.checkInCloseTime})`
+        : '';
+    return `${shift.startTime}–${shift.endTime}${shift.isOvernight ? ` ${t('attendance.nextDayBadge')}` : ''}${windowPart}`;
+  }
+
+  const isPreviewOvernight =
+    shiftTimeMode === 'fixed' && Boolean(shiftStart) && Boolean(shiftEnd) && shiftEnd <= shiftStart;
 
   const [decidingId, setDecidingId] = useState<string | null>(null);
 
@@ -292,27 +383,36 @@ export function AttendanceView({
     }
   }
 
-  async function handleCreateShift(e: FormEvent) {
+  async function handleSaveShift(e: FormEvent) {
     e.preventDefault();
     setShiftSubmitting(true);
     try {
-      await apiCreateShift(token, companyId, {
+      const payload = {
         name: shiftName.trim(),
         code: shiftCode.trim().toUpperCase(),
-        checkInOpenTime: shiftCheckInOpen || undefined,
-        checkInCloseTime: shiftCheckInClose || undefined,
-        startTime: shiftStart,
-        endTime: shiftEnd,
-        isOvernight: shiftOvernight
-      });
-      toast.success(t('attendance.shiftCreated', { name: shiftName.trim() }));
+        dayMode: shiftDayMode,
+        workDays: shiftDayMode === 'fixed' ? shiftWorkDays : [1, 2, 3, 4, 5],
+        targetDaysPerWeek: Math.min(7, Math.max(1, Number(shiftTargetDays) || 5)),
+        timeMode: shiftTimeMode,
+        checkInOpenTime: shiftTimeMode === 'fixed' ? shiftCheckInOpen || undefined : undefined,
+        checkInCloseTime: shiftTimeMode === 'fixed' ? shiftCheckInClose || undefined : undefined,
+        startTime: shiftTimeMode === 'fixed' ? shiftStart : '09:00',
+        endTime: shiftTimeMode === 'fixed' ? shiftEnd : '17:00',
+        targetWorkMinutes: Math.min(960, Math.max(30, Math.round((Number(shiftTargetHours) || 8) * 60))),
+        breakMinutes: Math.min(240, Math.max(0, Number(shiftBreakMinutes) || 0))
+      };
+      if (editingShiftId) {
+        await apiUpdateShift(token, companyId, editingShiftId, payload);
+        toast.success(t('attendance.shiftUpdated', { name: payload.name }));
+      } else {
+        await apiCreateShift(token, companyId, payload);
+        toast.success(t('attendance.shiftCreated', { name: payload.name }));
+      }
       setAddShiftOpen(false);
-      setShiftName('');
-      setShiftCode('');
-      setShiftOvernight(false);
+      setEditingShiftId(null);
       await loadData();
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : 'Failed to create shift');
+      toast.error(err instanceof Error ? err.message : 'Failed to save shift');
     } finally {
       setShiftSubmitting(false);
     }
@@ -568,35 +668,39 @@ export function AttendanceView({
         header: ({ column }) => <DataTableColumnHeader column={column} title={t('common.name')} />,
         cell: (info) => info.getValue()
       }),
-      shiftCol.accessor(
-        (row) =>
-          row.checkInOpenTime && row.checkInCloseTime
-            ? `${row.checkInOpenTime} – ${row.checkInCloseTime}`
-            : '—',
-        {
-          id: 'checkInWindow',
-          meta: { label: t('attendance.checkInWindow'), className: 'font-mono text-xs' },
-          header: ({ column }) => (
-            <DataTableColumnHeader column={column} title={t('attendance.checkInWindow')} />
-          ),
-          cell: (info) => info.getValue()
-        }
-      ),
-      shiftCol.accessor('startTime', {
-        id: 'startTime',
-        meta: { label: t('attendance.startTime'), className: 'font-mono text-xs' },
+      shiftCol.accessor((row) => formatShiftDays(row), {
+        id: 'days',
+        meta: { label: t('attendance.colDays'), className: 'text-xs' },
         header: ({ column }) => (
-          <DataTableColumnHeader column={column} title={t('attendance.startTime')} />
+          <DataTableColumnHeader column={column} title={t('attendance.colDays')} />
         ),
-        cell: (info) => info.getValue()
+        cell: ({ row }) => (
+          <span className="text-xs">
+            {row.original.dayMode === 'flexible' && (
+              <Badge variant="outline" className="mr-1.5 text-[10px]">
+                {t('attendance.dayModeFlexible')}
+              </Badge>
+            )}
+            {formatShiftDays(row.original)}
+          </span>
+        )
       }),
-      shiftCol.accessor('endTime', {
-        id: 'endTime',
-        meta: { label: t('attendance.endTime'), className: 'font-mono text-xs' },
+      shiftCol.accessor((row) => formatShiftSchedule(row), {
+        id: 'schedule',
+        meta: { label: t('attendance.colSchedule'), className: 'font-mono text-xs' },
         header: ({ column }) => (
-          <DataTableColumnHeader column={column} title={t('attendance.endTime')} />
+          <DataTableColumnHeader column={column} title={t('attendance.colSchedule')} />
         ),
-        cell: (info) => info.getValue()
+        cell: ({ row }) => (
+          <span className="font-mono text-xs">
+            {row.original.timeMode === 'flexible' && (
+              <Badge variant="outline" className="mr-1.5 font-sans text-[10px]">
+                {t('attendance.timeModeFlexible')}
+              </Badge>
+            )}
+            {formatShiftSchedule(row.original)}
+          </span>
+        )
       }),
       shiftCol.display({
         id: 'actions',
@@ -607,11 +711,18 @@ export function AttendanceView({
           <DataTableRowActions
             actions={[
               {
+                id: 'edit',
+                label: t('attendance.editAction'),
+                icon: <Pencil className="size-3.5" />,
+                onSelect: () => openEditShiftModal(row.original)
+              },
+              {
                 id: 'delete',
                 label: t('attendance.deleteAction'),
                 icon: <Trash2 className="size-3.5" />,
                 onSelect: () => void handleDeleteShift(row.original),
-                destructive: true
+                destructive: true,
+                separatorBefore: true
               }
             ]}
           />
@@ -774,7 +885,7 @@ export function AttendanceView({
                 data={shifts}
                 onRowClick={(row) => setDetailShift(row)}
                 actionBar={
-                  <Button size="sm" disabled={!isOnline} onClick={() => setAddShiftOpen(true)}>
+                  <Button size="sm" disabled={!isOnline} onClick={openAddShiftModal}>
                     <Plus className="mr-1.5 size-4" />
                     {t('attendance.addShift')}
                   </Button>
@@ -942,81 +1053,236 @@ export function AttendanceView({
         </DialogContent>
       </Dialog>
 
-      {/* Add Shift Dialog */}
+      {/* Add / Edit Flexible Shift Dialog (no manual overnight checkbox) */}
       <Dialog open={addShiftOpen} onOpenChange={setAddShiftOpen}>
-        <DialogContent className="sm:max-w-md">
+        <DialogContent className="sm:max-w-lg">
           <DialogHeader>
-            <DialogTitle>{t('attendance.addShift')}</DialogTitle>
+            <DialogTitle>
+              {editingShiftId ? t('attendance.editShift') : t('attendance.addShift')}
+            </DialogTitle>
             <DialogDescription>{t('attendance.addShiftDesc')}</DialogDescription>
           </DialogHeader>
-          <form onSubmit={handleCreateShift} className="space-y-3">
+          <form onSubmit={handleSaveShift} className="space-y-3.5">
             <div className="grid grid-cols-2 gap-2">
               <div className="space-y-1.5">
-                <Label>{t('attendance.shiftName')}</Label>
+                <Label className="text-xs">{t('attendance.shiftName')}</Label>
                 <Input
                   required
                   value={shiftName}
                   onChange={(e) => setShiftName(e.target.value)}
                   placeholder={t('attendance.shiftNamePlaceholder')}
+                  className="h-8 text-xs"
                 />
               </div>
               <div className="space-y-1.5">
-                <Label>{t('attendance.shiftCode')}</Label>
+                <Label className="text-xs">{t('attendance.shiftCode')}</Label>
                 <Input
                   required
                   value={shiftCode}
                   onChange={(e) => setShiftCode(e.target.value.toUpperCase())}
                   placeholder={t('attendance.shiftCodePlaceholder')}
-                  className="font-mono uppercase"
+                  className="h-8 font-mono text-xs uppercase"
                 />
               </div>
             </div>
-            <div className="grid grid-cols-2 gap-2">
-              <div className="space-y-1.5">
-                <Label>{t('attendance.checkInOpen')}</Label>
-                <Input
-                  type="time"
-                  required
-                  value={shiftCheckInOpen}
-                  onChange={(e) => setShiftCheckInOpen(e.target.value)}
-                />
+
+            {/* Working Days Mode */}
+            <div className="space-y-2 rounded-lg border p-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <Label className="text-xs font-medium">{t('attendance.dayModeLabel')}</Label>
+                <div className="flex gap-1 rounded-md border bg-muted/40 p-0.5">
+                  <button
+                    type="button"
+                    onClick={() => setShiftDayMode('fixed')}
+                    className={`rounded px-2 py-0.5 text-[11px] font-medium transition-colors ${
+                      shiftDayMode === 'fixed'
+                        ? 'bg-background text-foreground shadow-xs'
+                        : 'text-muted-foreground hover:text-foreground'
+                    }`}
+                  >
+                    {t('attendance.dayModeFixed')}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setShiftDayMode('flexible')}
+                    className={`rounded px-2 py-0.5 text-[11px] font-medium transition-colors ${
+                      shiftDayMode === 'flexible'
+                        ? 'bg-background text-foreground shadow-xs'
+                        : 'text-muted-foreground hover:text-foreground'
+                    }`}
+                  >
+                    {t('attendance.dayModeFlexible')}
+                  </button>
+                </div>
               </div>
-              <div className="space-y-1.5">
-                <Label>{t('attendance.checkInClose')}</Label>
-                <Input
-                  type="time"
-                  required
-                  value={shiftCheckInClose}
-                  onChange={(e) => setShiftCheckInClose(e.target.value)}
-                />
-              </div>
+
+              {shiftDayMode === 'fixed' ? (
+                <div className="flex flex-wrap gap-1.5">
+                  {dayLabels.map((d) => {
+                    const active = shiftWorkDays.includes(d.day);
+                    return (
+                      <button
+                        key={d.day}
+                        type="button"
+                        onClick={() => toggleWorkDay(d.day)}
+                        className={`rounded-md border px-2.5 py-1 text-xs font-medium transition-colors ${
+                          active
+                            ? 'border-primary bg-primary text-primary-foreground'
+                            : 'border-border bg-transparent text-muted-foreground hover:bg-accent hover:text-accent-foreground'
+                        }`}
+                      >
+                        {d.label}
+                      </button>
+                    );
+                  })}
+                </div>
+              ) : (
+                <div className="flex items-center justify-between gap-3">
+                  <span className="text-xs text-muted-foreground">{t('attendance.targetDaysLabel')}</span>
+                  <Input
+                    type="number"
+                    min={1}
+                    max={7}
+                    value={shiftTargetDays}
+                    onChange={(e) => setShiftTargetDays(e.target.value)}
+                    className="h-8 w-20 font-mono text-xs"
+                  />
+                </div>
+              )}
             </div>
-            <div className="grid grid-cols-2 gap-2">
-              <div className="space-y-1.5">
-                <Label>{t('attendance.startTime')}</Label>
-                <Input type="time" required value={shiftStart} onChange={(e) => setShiftStart(e.target.value)} />
+
+            {/* Working Hours Mode */}
+            <div className="space-y-2 rounded-lg border p-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <Label className="text-xs font-medium">{t('attendance.timeModeLabel')}</Label>
+                <div className="flex gap-1 rounded-md border bg-muted/40 p-0.5">
+                  <button
+                    type="button"
+                    onClick={() => setShiftTimeMode('fixed')}
+                    className={`rounded px-2 py-0.5 text-[11px] font-medium transition-colors ${
+                      shiftTimeMode === 'fixed'
+                        ? 'bg-background text-foreground shadow-xs'
+                        : 'text-muted-foreground hover:text-foreground'
+                    }`}
+                  >
+                    {t('attendance.timeModeFixed')}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setShiftTimeMode('flexible')}
+                    className={`rounded px-2 py-0.5 text-[11px] font-medium transition-colors ${
+                      shiftTimeMode === 'flexible'
+                        ? 'bg-background text-foreground shadow-xs'
+                        : 'text-muted-foreground hover:text-foreground'
+                    }`}
+                  >
+                    {t('attendance.timeModeFlexible')}
+                  </button>
+                </div>
               </div>
-              <div className="space-y-1.5">
-                <Label>{t('attendance.endTime')}</Label>
-                <Input type="time" required value={shiftEnd} onChange={(e) => setShiftEnd(e.target.value)} />
-              </div>
+
+              {shiftTimeMode === 'fixed' ? (
+                <div className="space-y-2">
+                  <div className="grid grid-cols-2 gap-2">
+                    <div className="space-y-1">
+                      <Label className="text-[11px]">{t('attendance.checkInOpen')}</Label>
+                      <Input
+                        type="time"
+                        required
+                        value={shiftCheckInOpen}
+                        onChange={(e) => setShiftCheckInOpen(e.target.value)}
+                        className="h-8 text-xs"
+                      />
+                    </div>
+                    <div className="space-y-1">
+                      <Label className="text-[11px]">{t('attendance.checkInClose')}</Label>
+                      <Input
+                        type="time"
+                        required
+                        value={shiftCheckInClose}
+                        onChange={(e) => setShiftCheckInClose(e.target.value)}
+                        className="h-8 text-xs"
+                      />
+                    </div>
+                  </div>
+                  <div className="grid grid-cols-3 gap-2">
+                    <div className="space-y-1">
+                      <Label className="text-[11px]">{t('attendance.startTime')}</Label>
+                      <Input
+                        type="time"
+                        required
+                        value={shiftStart}
+                        onChange={(e) => setShiftStart(e.target.value)}
+                        className="h-8 text-xs"
+                      />
+                    </div>
+                    <div className="space-y-1">
+                      <div className="flex items-center gap-1.5">
+                        <Label className="text-[11px]">{t('attendance.endTime')}</Label>
+                        {isPreviewOvernight && (
+                          <Badge variant="outline" className="px-1 py-0 text-[9px]">
+                            {t('attendance.nextDayBadge')}
+                          </Badge>
+                        )}
+                      </div>
+                      <Input
+                        type="time"
+                        required
+                        value={shiftEnd}
+                        onChange={(e) => setShiftEnd(e.target.value)}
+                        className="h-8 text-xs"
+                      />
+                    </div>
+                    <div className="space-y-1">
+                      <Label className="text-[11px]">{t('attendance.breakMinutesLabel')}</Label>
+                      <Input
+                        type="number"
+                        min={0}
+                        max={240}
+                        value={shiftBreakMinutes}
+                        onChange={(e) => setShiftBreakMinutes(e.target.value)}
+                        className="h-8 font-mono text-xs"
+                      />
+                    </div>
+                  </div>
+                  <p className="rounded-md bg-muted/40 px-2.5 py-1.5 text-[11px] text-muted-foreground">
+                    {t('attendance.shiftWindowHint', {
+                      open: shiftCheckInOpen || '08:45',
+                      close: shiftCheckInClose || '09:15',
+                      start: shiftStart || '09:00',
+                      end: `${shiftEnd || '17:00'}${isPreviewOvernight ? ` (${t('attendance.nextDayBadge')})` : ''}`
+                    })}
+                  </p>
+                </div>
+              ) : (
+                <div className="grid grid-cols-2 gap-2">
+                  <div className="space-y-1">
+                    <Label className="text-[11px]">{t('attendance.targetHoursLabel')}</Label>
+                    <Input
+                      type="number"
+                      min={0.5}
+                      max={16}
+                      step={0.5}
+                      value={shiftTargetHours}
+                      onChange={(e) => setShiftTargetHours(e.target.value)}
+                      className="h-8 font-mono text-xs"
+                    />
+                  </div>
+                  <div className="space-y-1">
+                    <Label className="text-[11px]">{t('attendance.breakMinutesLabel')}</Label>
+                    <Input
+                      type="number"
+                      min={0}
+                      max={240}
+                      value={shiftBreakMinutes}
+                      onChange={(e) => setShiftBreakMinutes(e.target.value)}
+                      className="h-8 font-mono text-xs"
+                    />
+                  </div>
+                </div>
+              )}
             </div>
-            <p className="rounded-md border bg-muted/30 px-2.5 py-2 text-[11px] text-muted-foreground">
-              {t('attendance.shiftWindowHint', {
-                open: shiftCheckInOpen || '08:45',
-                close: shiftCheckInClose || '09:15',
-                start: shiftStart || '09:00',
-                end: shiftEnd || '17:00'
-              })}
-            </p>
-            <label className="flex items-center gap-2 text-sm">
-              <input
-                type="checkbox"
-                checked={shiftOvernight}
-                onChange={(e) => setShiftOvernight(e.target.checked)}
-              />
-              {t('attendance.overnight')}
-            </label>
+
             <DialogFooter>
               <Button type="button" variant="outline" onClick={() => setAddShiftOpen(false)}>
                 {t('common.cancel')}
@@ -1233,10 +1499,9 @@ export function AttendanceView({
           {detailShift && (
             <div className="space-y-2 text-xs">
               <div className="flex justify-between"><span className="text-muted-foreground">{t('common.code')}</span><span className="font-mono">{detailShift.code}</span></div>
-              <div className="flex justify-between"><span className="text-muted-foreground">{t('attendance.checkInWindow')}</span><span className="font-mono">{detailShift.checkInOpenTime && detailShift.checkInCloseTime ? `${detailShift.checkInOpenTime} – ${detailShift.checkInCloseTime}` : '—'}</span></div>
-              <div className="flex justify-between"><span className="text-muted-foreground">{t('attendance.startTime')}</span><span className="font-mono">{detailShift.startTime}</span></div>
-              <div className="flex justify-between"><span className="text-muted-foreground">{t('attendance.endTime')}</span><span className="font-mono">{detailShift.endTime}</span></div>
-              <div className="flex justify-between"><span className="text-muted-foreground">{t('attendance.overnight')}</span><span>{detailShift.isOvernight ? 'Yes' : 'No'}</span></div>
+              <div className="flex justify-between"><span className="text-muted-foreground">{t('attendance.colDays')}</span><span>{formatShiftDays(detailShift)}</span></div>
+              <div className="flex justify-between"><span className="text-muted-foreground">{t('attendance.colSchedule')}</span><span className="font-mono text-right">{formatShiftSchedule(detailShift)}</span></div>
+              <div className="flex justify-between"><span className="text-muted-foreground">{t('attendance.breakMinutesLabel')}</span><span className="font-mono">{detailShift.breakMinutes}m</span></div>
             </div>
           )}
         </DialogContent>

@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState, type ChangeEvent, type FormEvent } from 'react';
+import { useEffect, useMemo, useRef, useState, type ChangeEvent, type FormEvent } from 'react';
 import { Copy, Eye, Trash2, Upload, UserPlus, Users } from 'lucide-react';
 import { toast } from 'sonner';
 import { EmployeeDetailDialog, getInitials } from '@/components/entity-detail-dialogs';
@@ -32,9 +32,12 @@ import {
   SelectValue
 } from '@/components/ui/select';
 import {
+  apiAssignEmployeeShift,
   apiCreateEmployee,
   apiDeleteEmployee,
+  apiFetchAttendanceOverview,
   type EmployeeItem,
+  type ShiftItem,
   type TenantOverviewData
 } from '@/lib/api';
 import { useI18n } from '@/lib/i18n';
@@ -102,7 +105,15 @@ export function EmployeesView({
   const [photoUrl, setPhotoUrl] = useState<string | null>(null);
   const [roleSlug, setRoleSlug] = useState('employee');
   const [branchId, setBranchId] = useState<string>('none');
+  const [shiftId, setShiftId] = useState<string>('none');
+  const [shifts, setShifts] = useState<ShiftItem[]>([]);
   const [submitting, setSubmitting] = useState(false);
+
+  useEffect(() => {
+    void apiFetchAttendanceOverview(token, companyId)
+      .then((res) => setShifts(res.shifts ?? []))
+      .catch(() => {});
+  }, [token, companyId]);
   const [createdInfo, setCreatedInfo] = useState<{
     name: string;
     username: string;
@@ -172,6 +183,21 @@ export function EmployeesView({
           <DataTableColumnHeader column={column} title={t('nav.branches')} />
         ),
         cell: (info) => info.getValue() || '—'
+      }),
+      employeeCol.accessor((row) => row.shiftName ?? '', {
+        id: 'shift',
+        meta: { label: t('attendance.assignedShift'), className: 'text-xs' },
+        header: ({ column }) => (
+          <DataTableColumnHeader column={column} title={t('attendance.assignedShift')} />
+        ),
+        cell: ({ row }) =>
+          row.original.shiftName ? (
+            <Badge variant="outline" className="text-[11px]">
+              {row.original.shiftName}
+            </Badge>
+          ) : (
+            <span className="text-muted-foreground">—</span>
+          )
       }),
       employeeCol.accessor((row) => row.roles.join(', '), {
         id: 'roles',
@@ -254,6 +280,7 @@ export function EmployeesView({
     setPhotoUrl(null);
     setRoleSlug('employee');
     setBranchId('none');
+    setShiftId('none');
     setCreatedInfo(null);
     if (fileInputRef.current) fileInputRef.current.value = '';
   }
@@ -282,7 +309,8 @@ export function EmployeesView({
         photoUrl: photoUrl ?? undefined,
         password: password || undefined,
         roleSlug,
-        branchId: branchId === 'none' ? undefined : branchId
+        branchId: branchId === 'none' ? undefined : branchId,
+        shiftId: shiftId === 'none' ? undefined : shiftId
       });
       setCreatedInfo({
         name: created.name,
@@ -545,6 +573,28 @@ export function EmployeesView({
                     </div>
                   </div>
 
+                  {/* Optional Shift */}
+                  {shifts.length > 0 && (
+                    <div className="grid gap-1">
+                      <Label className="text-xs">{t('attendance.assignedShift')}</Label>
+                      <Select value={shiftId} onValueChange={setShiftId}>
+                        <SelectTrigger size="sm" className="w-full text-xs">
+                          <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="none" className="text-xs">
+                            {t('attendance.noShift')}
+                          </SelectItem>
+                          {shifts.map((s) => (
+                            <SelectItem key={s.id} value={s.id} className="text-xs">
+                              {s.name} ({s.code})
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                    </div>
+                  )}
+
                   {/* Optional Email & Phone */}
                   <div className="grid gap-2.5 sm:grid-cols-2">
                     <div className="grid gap-1">
@@ -659,6 +709,28 @@ export function EmployeesView({
       <EmployeeDetailDialog
         employee={detailEmployee}
         onClose={() => setDetailEmployee(null)}
+        shifts={shifts}
+        canAssignShift={isOnline}
+        onAssignShift={async (empId, nextShiftId) => {
+          try {
+            await apiAssignEmployeeShift(token, companyId, empId, nextShiftId);
+            toast.success(t('attendance.shiftSavedToast'));
+            await onRefresh();
+            const matched = nextShiftId ? shifts.find((s) => s.id === nextShiftId) : null;
+            setDetailEmployee((prev) =>
+              prev && prev.id === empId
+                ? {
+                    ...prev,
+                    shiftId: nextShiftId,
+                    shiftName: matched?.name ?? null,
+                    shiftCode: matched?.code ?? null
+                  }
+                : prev
+            );
+          } catch (err) {
+            toast.error(err instanceof Error ? err.message : 'Failed to assign shift');
+          }
+        }}
         canDelete
         deleteDisabled={!isOnline || detailEmployee?.userId === currentUserId}
         onRequestDelete={(emp) => setDeleteTarget(emp)}

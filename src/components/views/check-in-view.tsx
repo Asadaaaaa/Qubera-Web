@@ -143,13 +143,16 @@ export function CheckInView({
     void loadSelf();
   }, [loadSelf]);
 
-  // Select default location once loaded
+  // Select default location and assigned shift once loaded
   useEffect(() => {
     const locs = data?.locations ?? [];
     if (locs.length > 0 && (!selectedLocationId || !locs.some((l) => l.id === selectedLocationId))) {
       setSelectedLocationId(locs[0]!.id);
     }
-  }, [data, selectedLocationId]);
+    if (data?.assignedShift?.id && selectedShiftId === 'none') {
+      setSelectedShiftId(data.assignedShift.id);
+    }
+  }, [data, selectedLocationId, selectedShiftId]);
 
   const requestGps = useCallback((silent = false) => {
     if (!navigator.geolocation) {
@@ -410,21 +413,41 @@ export function CheckInView({
 
                 {selectedShift && (
                   <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border bg-muted/20 px-3 py-2 text-xs text-muted-foreground">
-                    <span>
-                      {t('attendance.checkInWindow')}:{' '}
-                      <span className="font-mono font-medium text-foreground">
-                        {selectedShift.checkInOpenTime && selectedShift.checkInCloseTime
-                          ? `${selectedShift.checkInOpenTime} – ${selectedShift.checkInCloseTime}`
-                          : selectedShift.startTime}
-                      </span>{' '}
-                      ({t('attendance.startTime')}{' '}
-                      <span className="font-mono text-foreground">{selectedShift.startTime}</span>)
-                    </span>
-                    <span>
-                      {t('attendance.endTime')}:{' '}
-                      <span className="font-mono font-medium text-foreground">
-                        {selectedShift.endTime}
+                    {selectedShift.timeMode === 'flexible' ? (
+                      <span>
+                        {t('attendance.timeModeFlexible')}:{' '}
+                        <span className="font-mono font-medium text-foreground">
+                          {t('attendance.targetHoursUnit', {
+                            hours: Math.round((selectedShift.targetWorkMinutes / 60) * 10) / 10
+                          })}
+                        </span>
                       </span>
+                    ) : (
+                      <span>
+                        {t('attendance.checkInWindow')}:{' '}
+                        <span className="font-mono font-medium text-foreground">
+                          {selectedShift.checkInOpenTime && selectedShift.checkInCloseTime
+                            ? `${selectedShift.checkInOpenTime} – ${selectedShift.checkInCloseTime}`
+                            : selectedShift.startTime}
+                        </span>{' '}
+                        ({t('attendance.startTime')}{' '}
+                        <span className="font-mono text-foreground">{selectedShift.startTime}</span>)
+                      </span>
+                    )}
+                    <span>
+                      {selectedShift.dayMode === 'flexible' ? (
+                        <span className="font-mono font-medium text-foreground">
+                          {t('attendance.targetDaysUnit', { count: selectedShift.targetDaysPerWeek })}
+                        </span>
+                      ) : (
+                        <>
+                          {t('attendance.endTime')}:{' '}
+                          <span className="font-mono font-medium text-foreground">
+                            {selectedShift.endTime}
+                            {selectedShift.isOvernight ? ` ${t('attendance.nextDayBadge')}` : ''}
+                          </span>
+                        </>
+                      )}
                     </span>
                   </div>
                 )}

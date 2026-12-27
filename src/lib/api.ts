@@ -47,6 +47,9 @@ export interface EmployeeItem {
   phone: string | null;
   photoUrl: string | null;
   employeeCode: string;
+  shiftId: string | null;
+  shiftName: string | null;
+  shiftCode: string | null;
   employmentStatus: string;
   countsForBilling: boolean;
   joinedAt: string;
@@ -312,6 +315,7 @@ export async function apiCreateEmployee(
     password?: string;
     roleSlug: string;
     branchId?: string;
+    shiftId?: string | null;
   }
 ): Promise<{
   id: string;
@@ -335,6 +339,23 @@ export async function apiCreateEmployee(
     throw new Error(json?.message ?? 'Failed to add employee');
   }
   return json.data;
+}
+
+export async function apiAssignEmployeeShift(
+  token: string,
+  companyId: string,
+  employeeId: string,
+  shiftId: string | null
+): Promise<void> {
+  const res = await fetch(`${API_BASE_URL}/employees/${encodeURIComponent(employeeId)}/shift`, {
+    method: 'PATCH',
+    headers: tenantHeaders(token, companyId, true),
+    body: JSON.stringify({ shiftId })
+  });
+  const json = await res.json();
+  if (!res.ok) {
+    throw new Error(json?.message ?? 'Failed to assign shift');
+  }
 }
 
 export async function apiDeleteEmployee(
@@ -442,14 +463,36 @@ export interface ShiftItem {
   companyId: string;
   name: string;
   code: string;
+  dayMode: 'fixed' | 'flexible';
+  workDays: number[];
+  targetDaysPerWeek: number;
+  timeMode: 'fixed' | 'flexible';
   checkInOpenTime: string | null;
   checkInCloseTime: string | null;
   startTime: string;
   endTime: string;
+  targetWorkMinutes: number;
+  breakMinutes: number;
   graceMinutes: number;
   isOvernight: boolean;
   isActive: boolean;
   createdAt: string;
+}
+
+export interface ShiftPayload {
+  name: string;
+  code: string;
+  dayMode: 'fixed' | 'flexible';
+  workDays: number[];
+  targetDaysPerWeek: number;
+  timeMode: 'fixed' | 'flexible';
+  checkInOpenTime?: string;
+  checkInCloseTime?: string;
+  startTime?: string;
+  endTime?: string;
+  targetWorkMinutes: number;
+  breakMinutes: number;
+  graceMinutes?: number;
 }
 
 export interface AttendanceRecordItem {
@@ -516,6 +559,7 @@ export interface TodayAttendanceSummary {
 export interface AttendanceOverviewData {
   today: string;
   scope?: 'company' | 'self';
+  assignedShift?: ShiftItem | null;
   todayAttendance: TodayAttendanceSummary | null;
   locations: AttendanceLocationItem[];
   shifts: ShiftItem[];
@@ -632,16 +676,7 @@ export async function apiDeleteLocationIp(
 export async function apiCreateShift(
   token: string,
   companyId: string,
-  payload: {
-    name: string;
-    code: string;
-    checkInOpenTime?: string;
-    checkInCloseTime?: string;
-    startTime: string;
-    endTime: string;
-    graceMinutes?: number;
-    isOvernight?: boolean;
-  }
+  payload: ShiftPayload
 ): Promise<void> {
   const res = await fetch(`${API_BASE_URL}/attendance/shifts`, {
     method: 'POST',
@@ -650,6 +685,21 @@ export async function apiCreateShift(
   });
   const json = await res.json();
   if (!res.ok) throw new Error(json?.message ?? 'Failed to create shift');
+}
+
+export async function apiUpdateShift(
+  token: string,
+  companyId: string,
+  shiftId: string,
+  payload: ShiftPayload
+): Promise<void> {
+  const res = await fetch(`${API_BASE_URL}/attendance/shifts/${encodeURIComponent(shiftId)}`, {
+    method: 'PUT',
+    headers: tenantHeaders(token, companyId, true),
+    body: JSON.stringify(payload)
+  });
+  const json = await res.json();
+  if (!res.ok) throw new Error(json?.message ?? 'Failed to update shift');
 }
 
 export async function apiDeleteShift(

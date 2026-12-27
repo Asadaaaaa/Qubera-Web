@@ -1,3 +1,4 @@
+import { useEffect, useState } from 'react';
 import { Copy, GitBranch, KeyRound, Trash2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
@@ -11,7 +12,14 @@ import {
   DialogHeader,
   DialogTitle
 } from '@/components/ui/dialog';
-import type { BranchItem, EmployeeItem, PermissionCatalogItem, RoleItem } from '@/lib/api';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue
+} from '@/components/ui/select';
+import type { BranchItem, EmployeeItem, PermissionCatalogItem, RoleItem, ShiftItem } from '@/lib/api';
 import { useI18n } from '@/lib/i18n';
 
 export function getInitials(name: string): string {
@@ -28,6 +36,9 @@ export function getInitials(name: string): string {
 interface EmployeeDetailDialogProps {
   employee: EmployeeItem | null;
   onClose: () => void;
+  shifts?: ShiftItem[];
+  canAssignShift?: boolean;
+  onAssignShift?: (employeeId: string, shiftId: string | null) => Promise<void>;
   canDelete?: boolean;
   deleteDisabled?: boolean;
   onRequestDelete?: (employee: EmployeeItem) => void;
@@ -36,11 +47,31 @@ interface EmployeeDetailDialogProps {
 export function EmployeeDetailDialog({
   employee,
   onClose,
+  shifts = [],
+  canAssignShift = false,
+  onAssignShift,
   canDelete = false,
   deleteDisabled = false,
   onRequestDelete
 }: EmployeeDetailDialogProps) {
   const { locale, t } = useI18n();
+  const [selectedShiftId, setSelectedShiftId] = useState<string>('none');
+  const [savingShift, setSavingShift] = useState(false);
+
+  useEffect(() => {
+    setSelectedShiftId(employee?.shiftId ?? 'none');
+  }, [employee]);
+
+  async function handleShiftChange(value: string) {
+    setSelectedShiftId(value);
+    if (!employee || !onAssignShift) return;
+    setSavingShift(true);
+    try {
+      await onAssignShift(employee.id, value === 'none' ? null : value);
+    } finally {
+      setSavingShift(false);
+    }
+  }
 
   async function copyUsername(value: string) {
     await navigator.clipboard.writeText(value);
@@ -160,6 +191,37 @@ export function EmployeeDetailDialog({
                           .join(', ')
                       : t('common.none')}
                   </p>
+                </div>
+
+                <div className="rounded-md border border-border p-2.5 sm:col-span-2 space-y-1.5">
+                  <p className="text-[11px] text-muted-foreground">{t('attendance.assignedShift')}</p>
+                  {canAssignShift && onAssignShift && shifts.length > 0 ? (
+                    <Select
+                      value={selectedShiftId}
+                      disabled={savingShift}
+                      onValueChange={(v) => void handleShiftChange(v)}
+                    >
+                      <SelectTrigger size="sm" className="w-full text-xs">
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="none" className="text-xs">
+                          {t('attendance.noShift')}
+                        </SelectItem>
+                        {shifts.map((s) => (
+                          <SelectItem key={s.id} value={s.id} className="text-xs">
+                            {s.name} ({s.code})
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  ) : (
+                    <p className="font-medium">
+                      {employee.shiftName
+                        ? `${employee.shiftName} (${employee.shiftCode})`
+                        : t('attendance.noShift')}
+                    </p>
+                  )}
                 </div>
               </div>
             </div>
