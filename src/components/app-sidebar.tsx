@@ -4,6 +4,7 @@ import {
   CalendarClock,
   ChevronRight,
   ChevronsUpDown,
+  Clock,
   GitBranch,
   KeyRound,
   Languages,
@@ -12,6 +13,7 @@ import {
   Moon,
   ShieldCheck,
   Sun,
+  UserCheck,
   Users,
   Wallet
 } from 'lucide-react';
@@ -54,11 +56,16 @@ import type { SessionData } from '@/lib/api';
 import { useI18n, type TranslationKey } from '@/lib/i18n';
 
 export type NavSection =
+  | 'check-in'
   | 'overview'
   | 'branches'
   | 'employees'
   | 'roles'
   | 'attendance'
+  | 'attendance-records'
+  | 'attendance-approvals'
+  | 'attendance-locations'
+  | 'attendance-shifts'
   | 'payroll'
   | 'billing'
   | 'inbox'
@@ -67,16 +74,22 @@ export type NavSection =
   | 'account';
 
 export const navSectionGroupKey: Partial<Record<NavSection, TranslationKey>> = {
+  'check-in': 'nav.groupPersonal',
   overview: 'nav.groupOrganization',
   branches: 'nav.groupOrganization',
   employees: 'nav.groupOrganization',
   roles: 'nav.groupOrganization',
-  attendance: 'nav.groupOperations',
+  attendance: 'nav.groupAttendance',
+  'attendance-records': 'nav.groupAttendance',
+  'attendance-approvals': 'nav.groupAttendance',
+  'attendance-locations': 'nav.groupAttendance',
+  'attendance-shifts': 'nav.groupAttendance',
   payroll: 'nav.groupOperations'
 };
 
 interface AppSidebarProps {
   session: SessionData;
+  permissions: string[];
   activeSection: NavSection;
   onSelectSection: (section: NavSection) => void;
   onSwitchCompany: (companyId: string) => void;
@@ -93,10 +106,20 @@ interface NavGroupConfig {
     labelKey: TranslationKey;
     icon: typeof LayoutDashboard;
     badge?: string;
+    requiredPermission?: string;
   }>;
 }
 
 const navGroups: NavGroupConfig[] = [
+  {
+    key: 'personal',
+    labelKey: 'nav.groupPersonal',
+    icon: UserCheck,
+    defaultOpen: true,
+    items: [
+      { id: 'check-in', labelKey: 'nav.checkIn', icon: Clock, badge: 'v1.0.1' }
+    ]
+  },
   {
     key: 'organization',
     labelKey: 'nav.groupOrganization',
@@ -104,9 +127,21 @@ const navGroups: NavGroupConfig[] = [
     defaultOpen: true,
     items: [
       { id: 'overview', labelKey: 'nav.overview', icon: LayoutDashboard },
-      { id: 'branches', labelKey: 'nav.branches', icon: GitBranch },
-      { id: 'employees', labelKey: 'nav.employees', icon: Users },
-      { id: 'roles', labelKey: 'nav.roles', icon: KeyRound }
+      { id: 'branches', labelKey: 'nav.branches', icon: GitBranch, requiredPermission: 'branches:read' },
+      { id: 'employees', labelKey: 'nav.employees', icon: Users, requiredPermission: 'employees:read' },
+      { id: 'roles', labelKey: 'nav.roles', icon: KeyRound, requiredPermission: 'roles:read' }
+    ]
+  },
+  {
+    key: 'attendance',
+    labelKey: 'nav.groupAttendance',
+    icon: CalendarClock,
+    defaultOpen: true,
+    items: [
+      { id: 'attendance-records', labelKey: 'nav.attendanceRecords', icon: CalendarClock, requiredPermission: 'attendance:approve' },
+      { id: 'attendance-approvals', labelKey: 'nav.attendanceApprovals', icon: CalendarClock, requiredPermission: 'attendance:approve' },
+      { id: 'attendance-locations', labelKey: 'nav.attendanceLocations', icon: CalendarClock, requiredPermission: 'branches:manage' },
+      { id: 'attendance-shifts', labelKey: 'nav.attendanceShifts', icon: CalendarClock, requiredPermission: 'branches:manage' }
     ]
   },
   {
@@ -115,8 +150,7 @@ const navGroups: NavGroupConfig[] = [
     icon: Users,
     defaultOpen: true,
     items: [
-      { id: 'attendance', labelKey: 'nav.attendance', icon: CalendarClock, badge: 'v1.0.1' },
-      { id: 'payroll', labelKey: 'nav.payroll', icon: Wallet, badge: 'v1.0.2' }
+      { id: 'payroll', labelKey: 'nav.payroll', icon: Wallet, badge: 'v1.0.2', requiredPermission: 'employees:read' }
     ]
   }
 ];
@@ -132,6 +166,7 @@ function initialsOf(name: string): string {
 
 export function AppSidebar({
   session,
+  permissions,
   activeSection,
   onSelectSection,
   onSwitchCompany,
@@ -140,6 +175,15 @@ export function AppSidebar({
   const { theme, toggleTheme } = useTheme();
   const { locale, setLocale, t } = useI18n();
   const { isMobile } = useSidebar();
+
+  const visibleGroups = navGroups
+    .map((group) => ({
+      ...group,
+      items: group.items.filter(
+        (item) => !item.requiredPermission || permissions.includes(item.requiredPermission)
+      )
+    }))
+    .filter((group) => group.items.length > 0);
 
   const activeCompany = session.companies.find(
     (c) => c.companyId === session.activeCompanyId
@@ -210,7 +254,7 @@ export function AppSidebar({
         <SidebarGroup>
           <SidebarGroupLabel>{t('common.webErp')}</SidebarGroupLabel>
           <SidebarMenu>
-            {navGroups.map((group) => {
+            {visibleGroups.map((group) => {
               const GroupIcon = group.icon;
               const isGroupActive = group.items.some((item) => item.id === activeSection);
               return (

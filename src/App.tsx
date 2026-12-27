@@ -9,6 +9,8 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { AccountView } from '@/components/views/account-view';
 import { AttendanceView } from '@/components/views/attendance-view';
 import { BranchesView } from '@/components/views/branches-view';
+import { CheckInView } from '@/components/views/check-in-view';
+import { EmployeeWorkspace } from '@/components/views/employee-workspace';
 import { EmployeesView } from '@/components/views/employees-view';
 import { OverviewView } from '@/components/views/overview-view';
 import { RoadmapView } from '@/components/views/roadmap-view';
@@ -141,10 +143,37 @@ export default function App() {
     );
   }
 
+  const MANAGEMENT_PERMS = [
+    'branches:manage',
+    'employees:read',
+    'employees:manage',
+    'roles:read',
+    'roles:manage',
+    'attendance:approve',
+    'company:manage',
+    'billing:manage'
+  ];
+  const permissions = overview?.permissions ?? [];
+  const hasManagementAccess =
+    !overview || permissions.some((p) => MANAGEMENT_PERMS.includes(p));
+
+  if (overview && !hasManagementAccess) {
+    return (
+      <EmployeeWorkspace
+        session={session}
+        overview={overview}
+        isOnline={isOnline}
+        onSwitchCompany={handleSwitchCompany}
+        onLogout={handleLogout}
+      />
+    );
+  }
+
   return (
     <SidebarProvider>
       <AppSidebar
         session={session}
+        permissions={permissions}
         activeSection={activeSection}
         onSelectSection={setActiveSection}
         onSwitchCompany={handleSwitchCompany}
@@ -169,6 +198,17 @@ export default function App() {
             </div>
             <Skeleton className="h-64 w-full rounded-xl" />
           </div>
+        ) : activeSection === 'check-in' ? (
+          <CheckInView
+            token={session.token}
+            companyId={overview.company.id}
+            isOnline={isOnline}
+            onOpenLocations={
+              permissions.includes('branches:manage')
+                ? () => setActiveSection('attendance-locations')
+                : undefined
+            }
+          />
         ) : activeSection === 'overview' ? (
           <OverviewView overview={overview} />
         ) : activeSection === 'branches' ? (
@@ -196,12 +236,26 @@ export default function App() {
             isOnline={isOnline}
             onRefresh={refreshOverview}
           />
-        ) : activeSection === 'attendance' ? (
+        ) : activeSection === 'attendance' ||
+          activeSection === 'attendance-records' ||
+          activeSection === 'attendance-approvals' ||
+          activeSection === 'attendance-locations' ||
+          activeSection === 'attendance-shifts' ? (
           <AttendanceView
             token={session.token}
             companyId={overview.company.id}
             overview={overview}
+            permissions={permissions}
             isOnline={isOnline}
+            initialTab={
+              activeSection === 'attendance-approvals'
+                ? 'approvals'
+                : activeSection === 'attendance-locations'
+                  ? 'locations'
+                  : activeSection === 'attendance-shifts'
+                    ? 'shifts'
+                    : 'records'
+            }
           />
         ) : activeSection === 'account' ? (
           <AccountView session={session} overview={overview} />

@@ -1,16 +1,11 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type ChangeEvent, type FormEvent } from 'react';
+import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
 import {
-  Camera,
   Check,
-  Clock,
   Eye,
   LocateFixed,
-  MapPin,
   Plus,
   QrCode,
-  ShieldCheck,
   Trash2,
-  Upload,
   Wifi,
   X
 } from 'lucide-react';
@@ -47,7 +42,6 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import {
   apiAddLocationIp,
-  apiClockAction,
   apiCreateAttendanceLocation,
   apiCreateShift,
   apiDecideApproval,
@@ -66,23 +60,15 @@ import {
 } from '@/lib/api';
 import { useI18n } from '@/lib/i18n';
 
+export type AttendanceManagementTab = 'records' | 'approvals' | 'locations' | 'shifts';
+
 interface AttendanceViewProps {
   token: string;
   companyId: string;
   overview: TenantOverviewData;
+  permissions: string[];
   isOnline: boolean;
-}
-
-const EARTH_RADIUS_METERS = 6371000;
-function haversineMeters(lat1: number, lon1: number, lat2: number, lon2: number): number {
-  const toRad = (deg: number) => (deg * Math.PI) / 180;
-  const dLat = toRad(lat2 - lat1);
-  const dLon = toRad(lon2 - lon1);
-  const a =
-    Math.sin(dLat / 2) ** 2 +
-    Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLon / 2) ** 2;
-  const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
-  return Math.round(EARTH_RADIUS_METERS * c);
+  initialTab?: AttendanceManagementTab;
 }
 
 function formatTimeShort(iso: string | null): string {
@@ -92,53 +78,30 @@ function formatTimeShort(iso: string | null): string {
   return d.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
 }
 
-function resizePhotoToDataUrl(file: File): Promise<string> {
-  return new Promise((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onerror = () => reject(new Error('Failed to read photo'));
-    reader.onload = () => {
-      const img = new Image();
-      img.onerror = () => reject(new Error('Invalid image'));
-      img.onload = () => {
-        const maxSide = 512;
-        const scale = Math.min(1, maxSide / Math.max(img.width, img.height));
-        const width = Math.max(1, Math.round(img.width * scale));
-        const height = Math.max(1, Math.round(img.height * scale));
-        const canvas = document.createElement('canvas');
-        canvas.width = width;
-        canvas.height = height;
-        const ctx = canvas.getContext('2d');
-        if (!ctx) return reject(new Error('Canvas unavailable'));
-        ctx.drawImage(img, 0, 0, width, height);
-        resolve(canvas.toDataURL('image/jpeg', 0.8));
-      };
-      img.src = String(reader.result);
-    };
-    reader.readAsDataURL(file);
-  });
-}
-
 const recordCol = createDataTableColumnHelper<AttendanceRecordItem>();
 const approvalCol = createDataTableColumnHelper<AttendanceApprovalItem>();
 const locationCol = createDataTableColumnHelper<AttendanceLocationItem>();
 const shiftCol = createDataTableColumnHelper<ShiftItem>();
 
-export function AttendanceView({ token, companyId, overview, isOnline }: AttendanceViewProps) {
+export function AttendanceView({
+  token,
+  companyId,
+  overview,
+  permissions,
+  isOnline,
+  initialTab = 'records'
+}: AttendanceViewProps) {
   const { t } = useI18n();
+  const canManageLocations = permissions.includes('branches:manage');
+  const canApprove = permissions.includes('attendance:approve');
+
   const [data, setData] = useState<AttendanceOverviewData | null>(null);
   const [loading, setLoading] = useState(true);
-  const [activeTab, setActiveTab] = useState('clock');
+  const [activeTab, setActiveTab] = useState<AttendanceManagementTab>(initialTab);
 
-  // Clock-in/out state
-  const [selectedLocationId, setSelectedLocationId] = useState<string>('');
-  const [selectedShiftId, setSelectedShiftId] = useState<string>('none');
-  const [latInput, setLatInput] = useState('-6.200000');
-  const [lngInput, setLngInput] = useState('106.800000');
-  const [qrInput, setQrInput] = useState('');
-  const [reasonInput, setReasonInput] = useState('');
-  const [photoDataUrl, setPhotoDataUrl] = useState<string>('');
-  const [clockSubmitting, setClockSubmitting] = useState(false);
-  const fileInputRef = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    setActiveTab(initialTab);
+  }, [initialTab]);
 
   // Modals
   const [addLocationOpen, setAddLocationOpen] = useState(false);
@@ -183,11 +146,6 @@ export function AttendanceView({ token, companyId, overview, isOnline }: Attenda
     try {
       const next = await apiFetchAttendanceOverview(token, companyId);
       setData(next);
-      setSelectedLocationId((prev) =>
-        prev && next.locations.some((l) => l.id === prev)
-          ? prev
-          : (next.locations[0]?.id ?? '')
-      );
       setIpDialogLocation((prev) =>
         prev ? (next.locations.find((l) => l.id === prev.id) ?? null) : null
       );
@@ -219,26 +177,6 @@ export function AttendanceView({ token, companyId, overview, isOnline }: Attenda
     return () => window.clearInterval(timer);
   }, [qrDialog, token, companyId]);
 
-  const selectedLocation = useMemo(
-    () => data?.locations.find((l) => l.id === selectedLocationId) ?? null,
-    [data, selectedLocationId]
-  );
-
-  const distancePreview = useMemo(() => {
-    if (!selectedLocation) return null;
-    const lat = Number(latInput);
-    const lng = Number(lngInput);
-    if (!Number.isFinite(lat) || !Number.isFinite(lng)) return null;
-    const meters = haversineMeters(lat, lng, selectedLocation.latitude, selectedLocation.longitude);
-    return {
-      meters,
-      withinRadius: meters <= selectedLocation.radiusMeters
-    };
-  }, [selectedLocation, latInput, lngInput]);
-
-  const isOutsideRadius = distancePreview ? !distancePreview.withinRadius : false;
-  const requiresPhotoNow = Boolean(isOutsideRadius || selectedLocation?.requirePhoto);
-
   const statusLabel = (status: string) => {
     switch (status) {
       case 'present':
@@ -258,73 +196,20 @@ export function AttendanceView({ token, companyId, overview, isOnline }: Attenda
     }
   };
 
-  function captureGps(target: 'clock' | 'location') {
+  function captureLocationGps() {
     if (!navigator.geolocation) {
       toast.error(t('attendance.gpsError'));
       return;
     }
     navigator.geolocation.getCurrentPosition(
       (pos) => {
-        const lat = pos.coords.latitude.toFixed(6);
-        const lng = pos.coords.longitude.toFixed(6);
-        if (target === 'clock') {
-          setLatInput(lat);
-          setLngInput(lng);
-        } else {
-          setLocLat(lat);
-          setLocLng(lng);
-        }
+        setLocLat(pos.coords.latitude.toFixed(6));
+        setLocLng(pos.coords.longitude.toFixed(6));
         toast.success(t('attendance.gpsSuccess'));
       },
       () => toast.error(t('attendance.gpsError')),
       { enableHighAccuracy: true, timeout: 8000 }
     );
-  }
-
-  async function handlePhotoChange(e: ChangeEvent<HTMLInputElement>) {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    try {
-      const dataUrl = await resizePhotoToDataUrl(file);
-      setPhotoDataUrl(dataUrl);
-    } catch {
-      toast.error(t('employees.photoError'));
-    } finally {
-      e.target.value = '';
-    }
-  }
-
-  async function handleClock(action: 'in' | 'out') {
-    if (!selectedLocation) return;
-    setClockSubmitting(true);
-    try {
-      const res = await apiClockAction(token, companyId, action, {
-        branchLocationId: selectedLocation.id,
-        latitude: Number(latInput),
-        longitude: Number(lngInput),
-        shiftId: action === 'in' && selectedShiftId !== 'none' ? selectedShiftId : undefined,
-        qrToken: qrInput.trim() || undefined,
-        reason: reasonInput.trim() || undefined,
-        photoUrl: photoDataUrl || undefined
-      });
-      if (action === 'in') {
-        toast.success(
-          res.withinRadius
-            ? t('attendance.clockInSuccess', { distance: res.distanceMeters })
-            : t('attendance.clockInPending', { distance: res.distanceMeters })
-        );
-      } else {
-        toast.success(t('attendance.clockOutSuccess', { distance: res.distanceMeters }));
-      }
-      setQrInput('');
-      setReasonInput('');
-      setPhotoDataUrl('');
-      await loadData();
-    } catch (err) {
-      toast.error(err instanceof Error ? err.message : 'Clock action failed');
-    } finally {
-      setClockSubmitting(false);
-    }
   }
 
   async function handleCreateLocation(e: FormEvent) {
@@ -732,7 +617,6 @@ export function AttendanceView({ token, companyId, overview, isOnline }: Attenda
   const shifts = data?.shifts ?? [];
   const records = data?.records ?? [];
   const approvals = data?.approvals ?? [];
-  const todayAtt = data?.todayAttendance ?? null;
   const presentToday = records.filter(
     (r) => r.workDate === data?.today && (r.status === 'present' || r.status === 'late')
   ).length;
@@ -767,271 +651,22 @@ export function AttendanceView({ token, companyId, overview, isOnline }: Attenda
         </Card>
       </div>
 
-      <Tabs value={activeTab} onValueChange={setActiveTab} className="space-y-4">
+      <Tabs value={activeTab} onValueChange={(v) => setActiveTab(v as AttendanceManagementTab)} className="space-y-4">
         <TabsList className="flex h-auto w-full flex-nowrap justify-start gap-1 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden sm:w-fit">
-          <TabsTrigger value="clock">{t('attendance.tabClock')}</TabsTrigger>
           <TabsTrigger value="records">{t('attendance.tabRecords')}</TabsTrigger>
-          <TabsTrigger value="approvals">
-            {t('attendance.tabApprovals')}
-            {pendingCount > 0 ? ` (${pendingCount})` : ''}
-          </TabsTrigger>
-          <TabsTrigger value="locations">{t('attendance.tabLocations')}</TabsTrigger>
-          <TabsTrigger value="shifts">{t('attendance.tabShifts')}</TabsTrigger>
+          {canApprove && (
+            <TabsTrigger value="approvals">
+              {t('attendance.tabApprovals')}
+              {pendingCount > 0 ? ` (${pendingCount})` : ''}
+            </TabsTrigger>
+          )}
+          {canManageLocations && (
+            <>
+              <TabsTrigger value="locations">{t('attendance.tabLocations')}</TabsTrigger>
+              <TabsTrigger value="shifts">{t('attendance.tabShifts')}</TabsTrigger>
+            </>
+          )}
         </TabsList>
-
-        {/* CLOCK IN / OUT */}
-        <TabsContent value="clock" className="space-y-4">
-          <div className="grid gap-4 lg:grid-cols-3">
-            <Card className="lg:col-span-2">
-              <CardHeader>
-                <CardTitle className="flex items-center gap-2 text-base">
-                  <Clock className="size-4" />
-                  {t('attendance.tabClock')}
-                </CardTitle>
-                <CardDescription>{t('attendance.desc')}</CardDescription>
-              </CardHeader>
-              <CardContent className="space-y-4">
-                {locations.length === 0 ? (
-                  <div className="rounded-lg border border-dashed p-6 text-center text-sm text-muted-foreground space-y-3">
-                    <p>{t('attendance.noLocationWarning')}</p>
-                    <Button size="sm" onClick={() => setActiveTab('locations')}>
-                      <MapPin className="mr-1.5 size-4" />
-                      {t('attendance.addLocation')}
-                    </Button>
-                  </div>
-                ) : (
-                  <>
-                    <div className="grid gap-3 sm:grid-cols-2">
-                      <div className="space-y-1.5">
-                        <Label>{t('attendance.selectLocation')}</Label>
-                        <Select value={selectedLocationId} onValueChange={setSelectedLocationId}>
-                          <SelectTrigger className="w-full">
-                            <SelectValue />
-                          </SelectTrigger>
-                          <SelectContent>
-                            {locations.map((loc) => (
-                              <SelectItem key={loc.id} value={loc.id}>
-                                {loc.name} ({loc.radiusMeters}m)
-                              </SelectItem>
-                            ))}
-                          </SelectContent>
-                        </Select>
-                      </div>
-                      <div className="space-y-1.5">
-                        <Label>{t('attendance.selectShift')}</Label>
-                        <Select value={selectedShiftId} onValueChange={setSelectedShiftId}>
-                          <SelectTrigger className="w-full">
-                            <SelectValue />
-                          </SelectTrigger>
-                          <SelectContent>
-                            <SelectItem value="none">{t('attendance.noShift')}</SelectItem>
-                            {shifts.map((s) => (
-                              <SelectItem key={s.id} value={s.id}>
-                                {s.name} ({s.startTime}–{s.endTime})
-                              </SelectItem>
-                            ))}
-                          </SelectContent>
-                        </Select>
-                      </div>
-                    </div>
-
-                    <div className="grid gap-3 sm:grid-cols-3">
-                      <div className="space-y-1.5">
-                        <Label>{t('attendance.latitude')}</Label>
-                        <Input value={latInput} onChange={(e) => setLatInput(e.target.value)} />
-                      </div>
-                      <div className="space-y-1.5">
-                        <Label>{t('attendance.longitude')}</Label>
-                        <Input value={lngInput} onChange={(e) => setLngInput(e.target.value)} />
-                      </div>
-                      <div className="flex items-end">
-                        <Button
-                          type="button"
-                          variant="outline"
-                          className="w-full"
-                          onClick={() => captureGps('clock')}
-                        >
-                          <LocateFixed className="mr-1.5 size-4" />
-                          {t('attendance.useMyGps')}
-                        </Button>
-                      </div>
-                    </div>
-
-                    {selectedLocation && (
-                      <div className="space-y-1.5">
-                        <LocationMap
-                          latitude={selectedLocation.latitude}
-                          longitude={selectedLocation.longitude}
-                          radiusMeters={selectedLocation.radiusMeters}
-                          userLocation={{
-                            lat: Number.isFinite(Number(latInput)) ? Number(latInput) : selectedLocation.latitude,
-                            lng: Number.isFinite(Number(lngInput)) ? Number(lngInput) : selectedLocation.longitude
-                          }}
-                          withinRadius={distancePreview?.withinRadius ?? true}
-                          interactive
-                          onUserLocationChange={(lat, lng) => {
-                            setLatInput(lat.toFixed(6));
-                            setLngInput(lng.toFixed(6));
-                          }}
-                          className="h-52 sm:h-60"
-                        />
-                        <p className="text-[11px] text-muted-foreground">
-                          {t('attendance.mapCheckInHint')}
-                        </p>
-                      </div>
-                    )}
-
-                    {distancePreview && (
-                      <div className="flex flex-wrap items-center gap-2 rounded-lg border bg-muted/40 px-3 py-2 text-xs">
-                        <span className="text-muted-foreground">{t('attendance.distanceLabel')}:</span>
-                        <span className="font-mono font-medium">{distancePreview.meters}m</span>
-                        <Badge variant={distancePreview.withinRadius ? 'default' : 'outline'}>
-                          {distancePreview.withinRadius
-                            ? t('attendance.withinRadius')
-                            : t('attendance.outsideRadius')}
-                        </Badge>
-                      </div>
-                    )}
-
-                    {selectedLocation?.requireQr && selectedLocation?.requireWifi && (
-                      <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
-                        <ShieldCheck className="size-3.5" />
-                        {t('attendance.bothRuleNotice')}
-                      </p>
-                    )}
-
-                    {selectedLocation?.requireQr && (
-                      <div className="space-y-1.5">
-                        <Label>{t('attendance.qrTokenLabel')}</Label>
-                        <Input
-                          value={qrInput}
-                          onChange={(e) => setQrInput(e.target.value.toUpperCase())}
-                          placeholder={t('attendance.qrTokenPlaceholder')}
-                          className="font-mono uppercase"
-                        />
-                      </div>
-                    )}
-
-                    {selectedLocation?.requireWifi && !selectedLocation?.requireQr && (
-                      <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
-                        <Wifi className="size-3.5" />
-                        {t('attendance.wifiNotice')}
-                      </p>
-                    )}
-
-                    {(isOutsideRadius || requiresPhotoNow) && (
-                      <div className="space-y-3 rounded-lg border p-3">
-                        {isOutsideRadius && (
-                          <div className="space-y-1.5">
-                            <Label>
-                              {t('attendance.reasonLabel')} *
-                              <span className="ml-2 text-xs font-normal text-muted-foreground">
-                                {t('attendance.reasonRequiredNote')}
-                              </span>
-                            </Label>
-                            <Input
-                              value={reasonInput}
-                              onChange={(e) => setReasonInput(e.target.value)}
-                              placeholder={t('attendance.reasonPlaceholder')}
-                            />
-                          </div>
-                        )}
-                        <div className="space-y-1.5">
-                          <Label>
-                            {t('attendance.photoLabel')} *
-                            <span className="ml-2 text-xs font-normal text-muted-foreground">
-                              {t('attendance.photoRequiredNote')}
-                            </span>
-                          </Label>
-                          <div className="flex items-center gap-3">
-                            <input
-                              ref={fileInputRef}
-                              type="file"
-                              accept="image/jpeg,image/png,image/webp"
-                              className="hidden"
-                              onChange={handlePhotoChange}
-                            />
-                            <Button
-                              type="button"
-                              variant="outline"
-                              size="sm"
-                              onClick={() => fileInputRef.current?.click()}
-                            >
-                              <Upload className="mr-1.5 size-3.5" />
-                              {t('attendance.photoUpload')}
-                            </Button>
-                            {photoDataUrl && (
-                              <img
-                                src={photoDataUrl}
-                                alt="Preview"
-                                className="size-10 rounded-md border object-cover"
-                              />
-                            )}
-                          </div>
-                        </div>
-                      </div>
-                    )}
-
-                    <div className="flex flex-wrap gap-2 pt-1">
-                      <Button
-                        disabled={!isOnline || clockSubmitting || Boolean(todayAtt?.clockInAt)}
-                        onClick={() => void handleClock('in')}
-                      >
-                        <Camera className="mr-1.5 size-4" />
-                        {t('attendance.clockInBtn')}
-                      </Button>
-                      <Button
-                        variant="outline"
-                        disabled={!isOnline || clockSubmitting || !todayAtt?.clockInAt || Boolean(todayAtt?.clockOutAt)}
-                        onClick={() => void handleClock('out')}
-                      >
-                        <Clock className="mr-1.5 size-4" />
-                        {t('attendance.clockOutBtn')}
-                      </Button>
-                    </div>
-                  </>
-                )}
-              </CardContent>
-            </Card>
-
-            <Card>
-              <CardHeader>
-                <CardTitle className="text-base">{t('attendance.todayStatus')}</CardTitle>
-                <CardDescription className="font-mono text-xs">{data?.today ?? '—'}</CardDescription>
-              </CardHeader>
-              <CardContent className="space-y-3 text-sm">
-                <div className="flex items-center justify-between">
-                  <span className="text-muted-foreground">{t('common.status')}</span>
-                  <Badge variant={todayAtt ? 'default' : 'outline'}>
-                    {!todayAtt
-                      ? t('attendance.notClockedIn')
-                      : todayAtt.clockOutAt
-                        ? t('attendance.completed')
-                        : todayAtt.status === 'pending_approval'
-                          ? t('attendance.pendingApproval')
-                          : t('attendance.clockedIn')}
-                  </Badge>
-                </div>
-                <div className="flex items-center justify-between">
-                  <span className="text-muted-foreground">{t('attendance.colClockIn')}</span>
-                  <span className="font-mono">{formatTimeShort(todayAtt?.clockInAt ?? null)}</span>
-                </div>
-                <div className="flex items-center justify-between">
-                  <span className="text-muted-foreground">{t('attendance.colClockOut')}</span>
-                  <span className="font-mono">{formatTimeShort(todayAtt?.clockOutAt ?? null)}</span>
-                </div>
-                <div className="flex items-center justify-between">
-                  <span className="text-muted-foreground">{t('attendance.colDistance')}</span>
-                  <span className="font-mono">
-                    {todayAtt?.clockInDistanceMeters !== null && todayAtt?.clockInDistanceMeters !== undefined
-                      ? `${todayAtt.clockInDistanceMeters}m`
-                      : '—'}
-                  </span>
-                </div>
-              </CardContent>
-            </Card>
-          </div>
-        </TabsContent>
 
         {/* RECORDS */}
         <TabsContent value="records">
@@ -1180,7 +815,7 @@ export function AttendanceView({ token, companyId, overview, isOnline }: Attenda
                     variant="outline"
                     size="sm"
                     className="h-7 px-2.5 text-xs"
-                    onClick={() => captureGps('location')}
+                    onClick={() => captureLocationGps()}
                   >
                     <LocateFixed className="mr-1.5 size-3" />
                     {t('attendance.useMyGps')}

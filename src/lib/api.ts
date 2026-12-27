@@ -93,6 +93,8 @@ export interface TenantOverviewData {
     subscriptionStatus: string;
     trialEndsAt: string | null;
   };
+  rolesList: string[];
+  permissions: string[];
   branches: BranchItem[];
   employees: EmployeeItem[];
   invitations: InvitationItem[];
@@ -218,36 +220,49 @@ export async function apiFetchTenantOverview(
 ): Promise<TenantOverviewData> {
   const headers = tenantHeaders(token, companyId);
 
-  const [compRes, empRes, invRes, roleRes] = await Promise.all([
-    fetch(`${API_BASE_URL}/company`, { headers }),
-    fetch(`${API_BASE_URL}/employees`, { headers }),
-    fetch(`${API_BASE_URL}/employees/invitations`, { headers }),
-    fetch(`${API_BASE_URL}/roles`, { headers })
-  ]);
-
+  const compRes = await fetch(`${API_BASE_URL}/company`, { headers });
   if (compRes.status === 401) {
     const compJson = await compRes.json().catch(() => null);
     throw new UnauthorizedError(compJson?.message ?? 'Session expired. Please sign in again.');
   }
 
-  const [compJson, empJson, invJson, roleJson] = await Promise.all([
-    compRes.json(),
-    empRes.json(),
-    invRes.json(),
-    roleRes.json()
-  ]);
-
+  const compJson = await compRes.json();
   if (!compRes.ok) {
     throw new Error(compJson?.message ?? 'Failed to load company data');
   }
 
+  const permissions: string[] = Array.isArray(compJson.data?.permissions)
+    ? compJson.data.permissions
+    : [];
+  const rolesList: string[] = Array.isArray(compJson.data?.roles) ? compJson.data.roles : [];
+
+  const [empRes, invRes, roleRes] = await Promise.all([
+    permissions.includes('employees:read')
+      ? fetch(`${API_BASE_URL}/employees`, { headers })
+      : Promise.resolve(null),
+    permissions.includes('employees:invite')
+      ? fetch(`${API_BASE_URL}/employees/invitations`, { headers })
+      : Promise.resolve(null),
+    permissions.includes('roles:read')
+      ? fetch(`${API_BASE_URL}/roles`, { headers })
+      : Promise.resolve(null)
+  ]);
+
+  const [empJson, invJson, roleJson] = await Promise.all([
+    empRes ? empRes.json() : Promise.resolve(null),
+    invRes ? invRes.json() : Promise.resolve(null),
+    roleRes ? roleRes.json() : Promise.resolve(null)
+  ]);
+
   const data: TenantOverviewData = {
     company: compJson.data.company,
+    rolesList,
+    permissions,
     branches: compJson.data.branches ?? [],
-    employees: empRes.ok ? (empJson.data ?? []) : [],
-    invitations: invRes.ok ? (invJson.data ?? []) : [],
-    roles: roleRes.ok ? (roleJson.data?.roles ?? []) : [],
-    permissionCatalog: roleRes.ok ? (roleJson.data?.permissionCatalog ?? []) : []
+    employees: empRes?.ok ? (empJson?.data ?? []) : [],
+    invitations: invRes?.ok ? (invJson?.data ?? []) : [],
+    roles: roleRes?.ok ? (roleJson?.data?.roles ?? []) : [],
+    permissionCatalog: roleRes?.ok ? (roleJson?.data?.permissionCatalog ?? []) : []
   };
 
   // Persist read-only snapshot for offline viewing (wiped on logout)
@@ -498,6 +513,7 @@ export interface TodayAttendanceSummary {
 
 export interface AttendanceOverviewData {
   today: string;
+  scope?: 'company' | 'self';
   todayAttendance: TodayAttendanceSummary | null;
   locations: AttendanceLocationItem[];
   shifts: ShiftItem[];
