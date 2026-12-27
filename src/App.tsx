@@ -9,6 +9,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { AccountView } from '@/components/views/account-view';
 import { AttendanceView } from '@/components/views/attendance-view';
 import { BranchesView } from '@/components/views/branches-view';
+import { EmployeeMonitorView } from '@/components/views/employee-monitor-view';
 import { EmployeeWorkspace } from '@/components/views/employee-workspace';
 import { EmployeesView } from '@/components/views/employees-view';
 import { PersonalAttendanceView } from '@/components/views/personal-attendance-view';
@@ -243,13 +244,12 @@ export default function App() {
             onRefresh={refreshOverview}
           />
         ) : activeSection === 'hr-monitor' ? (
-          <AttendanceView
+          <EmployeeMonitorView
             token={session.token}
             companyId={overview.company.id}
             overview={overview}
             permissions={permissions}
             isOnline={isOnline}
-            mode="monitor"
           />
         ) : activeSection === 'hr-attendance-settings' ? (
           <AttendanceView

@@ -499,6 +499,7 @@ export interface AttendanceRecordItem {
   id: string;
   workDate: string;
   status: string;
+  expectedMinutes?: number | null;
   employeeId: string;
   employeeCode: string;
   employeeName: string;
@@ -577,9 +578,11 @@ export interface LocationQrData {
 
 export async function apiFetchAttendanceOverview(
   token: string,
-  companyId: string
+  companyId: string,
+  month?: string
 ): Promise<AttendanceOverviewData> {
-  const res = await fetch(`${API_BASE_URL}/attendance/overview`, {
+  const qs = month ? `?month=${encodeURIComponent(month)}` : '';
+  const res = await fetch(`${API_BASE_URL}/attendance/overview${qs}`, {
     headers: tenantHeaders(token, companyId)
   });
   const json = await res.json();
