@@ -442,6 +442,8 @@ export interface ShiftItem {
   companyId: string;
   name: string;
   code: string;
+  checkInOpenTime: string | null;
+  checkInCloseTime: string | null;
   startTime: string;
   endTime: string;
   graceMinutes: number;
@@ -633,9 +635,11 @@ export async function apiCreateShift(
   payload: {
     name: string;
     code: string;
+    checkInOpenTime?: string;
+    checkInCloseTime?: string;
     startTime: string;
     endTime: string;
-    graceMinutes: number;
+    graceMinutes?: number;
     isOvernight?: boolean;
   }
 ): Promise<void> {

@@ -183,6 +183,14 @@ export function CheckInView({
     [data, selectedLocationId]
   );
 
+  const selectedShift = useMemo(() => {
+    const list = data?.shifts ?? [];
+    if (selectedShiftId !== 'none') {
+      return list.find((s) => s.id === selectedShiftId) ?? null;
+    }
+    return list[0] ?? null;
+  }, [data, selectedShiftId]);
+
   const hasCoords =
     latInput.trim() !== '' &&
     lngInput.trim() !== '' &&
@@ -221,7 +229,7 @@ export function CheckInView({
 
   async function handleCheck(action: 'in' | 'out') {
     if (!selectedLocation) return;
-    if (!hasCoords) {
+    if (action === 'in' && !hasCoords) {
       toast.error(t('attendance.gpsRequiredError'));
       setShowManualCoords(true);
       return;
@@ -230,12 +238,12 @@ export function CheckInView({
     try {
       const res = await apiClockAction(token, companyId, action, {
         branchLocationId: selectedLocation.id,
-        latitude: Number(latInput),
-        longitude: Number(lngInput),
+        latitude: hasCoords ? Number(latInput) : selectedLocation.latitude,
+        longitude: hasCoords ? Number(lngInput) : selectedLocation.longitude,
         shiftId: action === 'in' && selectedShiftId !== 'none' ? selectedShiftId : undefined,
-        qrToken: qrInput.trim() || undefined,
-        reason: reasonInput.trim() || undefined,
-        photoUrl: photoDataUrl || undefined
+        qrToken: action === 'in' ? qrInput.trim() || undefined : undefined,
+        reason: action === 'in' ? reasonInput.trim() || undefined : undefined,
+        photoUrl: action === 'in' ? photoDataUrl || undefined : undefined
       });
       if (action === 'in') {
         toast.success(
@@ -400,6 +408,27 @@ export function CheckInView({
                   </div>
                 </div>
 
+                {selectedShift && (
+                  <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border bg-muted/20 px-3 py-2 text-xs text-muted-foreground">
+                    <span>
+                      {t('attendance.checkInWindow')}:{' '}
+                      <span className="font-mono font-medium text-foreground">
+                        {selectedShift.checkInOpenTime && selectedShift.checkInCloseTime
+                          ? `${selectedShift.checkInOpenTime} – ${selectedShift.checkInCloseTime}`
+                          : selectedShift.startTime}
+                      </span>{' '}
+                      ({t('attendance.startTime')}{' '}
+                      <span className="font-mono text-foreground">{selectedShift.startTime}</span>)
+                    </span>
+                    <span>
+                      {t('attendance.endTime')}:{' '}
+                      <span className="font-mono font-medium text-foreground">
+                        {selectedShift.endTime}
+                      </span>
+                    </span>
+                  </div>
+                )}
+
                 {/* GPS Status Bar (Clean, No Map) */}
                 <div className="rounded-lg border bg-muted/30 p-3 space-y-2">
                   <div className="flex flex-wrap items-center justify-between gap-2">
@@ -470,84 +499,92 @@ export function CheckInView({
                   </div>
                 </div>
 
-                {selectedLocation?.requireQr && selectedLocation?.requireWifi && (
-                  <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
-                    <ShieldCheck className="size-3.5 shrink-0" />
-                    {t('attendance.bothRuleNotice')}
+                {isCheckedIn ? (
+                  <p className="text-xs text-muted-foreground">
+                    {t('attendance.checkOutNoRadiusNote')}
                   </p>
-                )}
+                ) : (
+                  <>
+                    {selectedLocation?.requireQr && selectedLocation?.requireWifi && (
+                      <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
+                        <ShieldCheck className="size-3.5 shrink-0" />
+                        {t('attendance.bothRuleNotice')}
+                      </p>
+                    )}
 
-                {selectedLocation?.requireQr && (
-                  <div className="space-y-1.5">
-                    <Label>{t('attendance.qrTokenLabel')}</Label>
-                    <Input
-                      value={qrInput}
-                      onChange={(e) => setQrInput(e.target.value.toUpperCase())}
-                      placeholder={t('attendance.qrTokenPlaceholder')}
-                      className="font-mono uppercase"
-                    />
-                  </div>
-                )}
-
-                {selectedLocation?.requireWifi && !selectedLocation?.requireQr && (
-                  <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
-                    <Wifi className="size-3.5 shrink-0" />
-                    {t('attendance.wifiNotice')}
-                  </p>
-                )}
-
-                {(isOutsideRadius || requiresPhotoNow) && (
-                  <div className="space-y-3 rounded-lg border p-3">
-                    {isOutsideRadius && (
+                    {selectedLocation?.requireQr && (
                       <div className="space-y-1.5">
-                        <Label>
-                          {t('attendance.reasonLabel')} *
-                          <span className="ml-2 text-xs font-normal text-muted-foreground">
-                            {t('attendance.reasonRequiredNote')}
-                          </span>
-                        </Label>
+                        <Label>{t('attendance.qrTokenLabel')}</Label>
                         <Input
-                          value={reasonInput}
-                          onChange={(e) => setReasonInput(e.target.value)}
-                          placeholder={t('attendance.reasonPlaceholder')}
+                          value={qrInput}
+                          onChange={(e) => setQrInput(e.target.value.toUpperCase())}
+                          placeholder={t('attendance.qrTokenPlaceholder')}
+                          className="font-mono uppercase"
                         />
                       </div>
                     )}
-                    <div className="space-y-1.5">
-                      <Label>
-                        {t('attendance.photoLabel')} *
-                        <span className="ml-2 text-xs font-normal text-muted-foreground">
-                          {t('attendance.photoRequiredNote')}
-                        </span>
-                      </Label>
-                      <div className="flex items-center gap-3">
-                        <input
-                          ref={fileInputRef}
-                          type="file"
-                          accept="image/jpeg,image/png,image/webp"
-                          capture="user"
-                          className="hidden"
-                          onChange={handlePhotoChange}
-                        />
-                        <Button
-                          type="button"
-                          variant="outline"
-                          size="sm"
-                          onClick={() => fileInputRef.current?.click()}
-                        >
-                          <Upload className="mr-1.5 size-3.5" />
-                          {t('attendance.photoUpload')}
-                        </Button>
-                        {photoDataUrl && (
-                          <img
-                            src={photoDataUrl}
-                            alt="Preview"
-                            className="size-10 rounded-md border object-cover"
-                          />
+
+                    {selectedLocation?.requireWifi && !selectedLocation?.requireQr && (
+                      <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
+                        <Wifi className="size-3.5 shrink-0" />
+                        {t('attendance.wifiNotice')}
+                      </p>
+                    )}
+
+                    {(isOutsideRadius || requiresPhotoNow) && (
+                      <div className="space-y-3 rounded-lg border p-3">
+                        {isOutsideRadius && (
+                          <div className="space-y-1.5">
+                            <Label>
+                              {t('attendance.reasonLabel')} *
+                              <span className="ml-2 text-xs font-normal text-muted-foreground">
+                                {t('attendance.reasonRequiredNote')}
+                              </span>
+                            </Label>
+                            <Input
+                              value={reasonInput}
+                              onChange={(e) => setReasonInput(e.target.value)}
+                              placeholder={t('attendance.reasonPlaceholder')}
+                            />
+                          </div>
                         )}
+                        <div className="space-y-1.5">
+                          <Label>
+                            {t('attendance.photoLabel')} *
+                            <span className="ml-2 text-xs font-normal text-muted-foreground">
+                              {t('attendance.photoRequiredNote')}
+                            </span>
+                          </Label>
+                          <div className="flex items-center gap-3">
+                            <input
+                              ref={fileInputRef}
+                              type="file"
+                              accept="image/jpeg,image/png,image/webp"
+                              capture="user"
+                              className="hidden"
+                              onChange={handlePhotoChange}
+                            />
+                            <Button
+                              type="button"
+                              variant="outline"
+                              size="sm"
+                              onClick={() => fileInputRef.current?.click()}
+                            >
+                              <Upload className="mr-1.5 size-3.5" />
+                              {t('attendance.photoUpload')}
+                            </Button>
+                            {photoDataUrl && (
+                              <img
+                                src={photoDataUrl}
+                                alt="Preview"
+                                className="size-10 rounded-md border object-cover"
+                              />
+                            )}
+                          </div>
+                        </div>
                       </div>
-                    </div>
-                  </div>
+                    )}
+                  </>
                 )}
 
                 {/* Single Prominent Primary Action */}

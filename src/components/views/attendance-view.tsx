@@ -135,9 +135,10 @@ export function AttendanceView({
   // Add Shift form
   const [shiftName, setShiftName] = useState('');
   const [shiftCode, setShiftCode] = useState('');
-  const [shiftStart, setShiftStart] = useState('08:00');
+  const [shiftCheckInOpen, setShiftCheckInOpen] = useState('08:45');
+  const [shiftCheckInClose, setShiftCheckInClose] = useState('09:15');
+  const [shiftStart, setShiftStart] = useState('09:00');
   const [shiftEnd, setShiftEnd] = useState('17:00');
-  const [shiftGrace, setShiftGrace] = useState('15');
   const [shiftOvernight, setShiftOvernight] = useState(false);
   const [shiftSubmitting, setShiftSubmitting] = useState(false);
 
@@ -298,9 +299,10 @@ export function AttendanceView({
       await apiCreateShift(token, companyId, {
         name: shiftName.trim(),
         code: shiftCode.trim().toUpperCase(),
+        checkInOpenTime: shiftCheckInOpen || undefined,
+        checkInCloseTime: shiftCheckInClose || undefined,
         startTime: shiftStart,
         endTime: shiftEnd,
-        graceMinutes: Number(shiftGrace) || 0,
         isOvernight: shiftOvernight
       });
       toast.success(t('attendance.shiftCreated', { name: shiftName.trim() }));
@@ -566,17 +568,35 @@ export function AttendanceView({
         header: ({ column }) => <DataTableColumnHeader column={column} title={t('common.name')} />,
         cell: (info) => info.getValue()
       }),
-      shiftCol.accessor((row) => `${row.startTime} - ${row.endTime}`, {
-        id: 'hours',
-        meta: { label: t('attendance.colHours'), className: 'font-mono text-xs' },
-        header: ({ column }) => <DataTableColumnHeader column={column} title={t('attendance.colHours')} />,
+      shiftCol.accessor(
+        (row) =>
+          row.checkInOpenTime && row.checkInCloseTime
+            ? `${row.checkInOpenTime} – ${row.checkInCloseTime}`
+            : '—',
+        {
+          id: 'checkInWindow',
+          meta: { label: t('attendance.checkInWindow'), className: 'font-mono text-xs' },
+          header: ({ column }) => (
+            <DataTableColumnHeader column={column} title={t('attendance.checkInWindow')} />
+          ),
+          cell: (info) => info.getValue()
+        }
+      ),
+      shiftCol.accessor('startTime', {
+        id: 'startTime',
+        meta: { label: t('attendance.startTime'), className: 'font-mono text-xs' },
+        header: ({ column }) => (
+          <DataTableColumnHeader column={column} title={t('attendance.startTime')} />
+        ),
         cell: (info) => info.getValue()
       }),
-      shiftCol.accessor('graceMinutes', {
-        id: 'graceMinutes',
-        meta: { label: t('attendance.graceMinutes'), className: 'font-mono text-xs' },
-        header: ({ column }) => <DataTableColumnHeader column={column} title={t('attendance.graceMinutes')} />,
-        cell: (info) => `${info.getValue()}m`
+      shiftCol.accessor('endTime', {
+        id: 'endTime',
+        meta: { label: t('attendance.endTime'), className: 'font-mono text-xs' },
+        header: ({ column }) => (
+          <DataTableColumnHeader column={column} title={t('attendance.endTime')} />
+        ),
+        cell: (info) => info.getValue()
       }),
       shiftCol.display({
         id: 'actions',
@@ -953,6 +973,26 @@ export function AttendanceView({
             </div>
             <div className="grid grid-cols-2 gap-2">
               <div className="space-y-1.5">
+                <Label>{t('attendance.checkInOpen')}</Label>
+                <Input
+                  type="time"
+                  required
+                  value={shiftCheckInOpen}
+                  onChange={(e) => setShiftCheckInOpen(e.target.value)}
+                />
+              </div>
+              <div className="space-y-1.5">
+                <Label>{t('attendance.checkInClose')}</Label>
+                <Input
+                  type="time"
+                  required
+                  value={shiftCheckInClose}
+                  onChange={(e) => setShiftCheckInClose(e.target.value)}
+                />
+              </div>
+            </div>
+            <div className="grid grid-cols-2 gap-2">
+              <div className="space-y-1.5">
                 <Label>{t('attendance.startTime')}</Label>
                 <Input type="time" required value={shiftStart} onChange={(e) => setShiftStart(e.target.value)} />
               </div>
@@ -961,16 +1001,14 @@ export function AttendanceView({
                 <Input type="time" required value={shiftEnd} onChange={(e) => setShiftEnd(e.target.value)} />
               </div>
             </div>
-            <div className="space-y-1.5">
-              <Label>{t('attendance.graceMinutes')}</Label>
-              <Input
-                type="number"
-                min={0}
-                max={120}
-                value={shiftGrace}
-                onChange={(e) => setShiftGrace(e.target.value)}
-              />
-            </div>
+            <p className="rounded-md border bg-muted/30 px-2.5 py-2 text-[11px] text-muted-foreground">
+              {t('attendance.shiftWindowHint', {
+                open: shiftCheckInOpen || '08:45',
+                close: shiftCheckInClose || '09:15',
+                start: shiftStart || '09:00',
+                end: shiftEnd || '17:00'
+              })}
+            </p>
             <label className="flex items-center gap-2 text-sm">
               <input
                 type="checkbox"
@@ -1195,8 +1233,9 @@ export function AttendanceView({
           {detailShift && (
             <div className="space-y-2 text-xs">
               <div className="flex justify-between"><span className="text-muted-foreground">{t('common.code')}</span><span className="font-mono">{detailShift.code}</span></div>
-              <div className="flex justify-between"><span className="text-muted-foreground">{t('attendance.colHours')}</span><span className="font-mono">{detailShift.startTime} - {detailShift.endTime}</span></div>
-              <div className="flex justify-between"><span className="text-muted-foreground">{t('attendance.graceMinutes')}</span><span className="font-mono">{detailShift.graceMinutes}m</span></div>
+              <div className="flex justify-between"><span className="text-muted-foreground">{t('attendance.checkInWindow')}</span><span className="font-mono">{detailShift.checkInOpenTime && detailShift.checkInCloseTime ? `${detailShift.checkInOpenTime} – ${detailShift.checkInCloseTime}` : '—'}</span></div>
+              <div className="flex justify-between"><span className="text-muted-foreground">{t('attendance.startTime')}</span><span className="font-mono">{detailShift.startTime}</span></div>
+              <div className="flex justify-between"><span className="text-muted-foreground">{t('attendance.endTime')}</span><span className="font-mono">{detailShift.endTime}</span></div>
               <div className="flex justify-between"><span className="text-muted-foreground">{t('attendance.overnight')}</span><span>{detailShift.isOvernight ? 'Yes' : 'No'}</span></div>
             </div>
           )}
