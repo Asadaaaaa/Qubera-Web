@@ -59,7 +59,6 @@ import { useI18n, type TranslationKey } from '@/lib/i18n';
 export type NavSection =
   | 'personal-overview'
   | 'personal-attendance'
-  | 'overview'
   | 'branches'
   | 'employees'
   | 'roles'
@@ -75,7 +74,6 @@ export type NavSection =
 export const navSectionGroupKey: Partial<Record<NavSection, TranslationKey>> = {
   'personal-overview': 'nav.groupPersonal',
   'personal-attendance': 'nav.groupPersonal',
-  overview: 'nav.groupOrganization',
   branches: 'nav.groupOrganization',
   employees: 'nav.groupOrganization',
   roles: 'nav.groupOrganization',
@@ -124,7 +122,6 @@ const navGroups: NavGroupConfig[] = [
     icon: Building2,
     defaultOpen: true,
     items: [
-      { id: 'overview', labelKey: 'nav.overview', icon: LayoutDashboard },
       { id: 'branches', labelKey: 'nav.branches', icon: GitBranch, requiredPermission: 'branches:read' },
       { id: 'employees', labelKey: 'nav.employees', icon: Users, requiredPermission: 'employees:read' },
       { id: 'roles', labelKey: 'nav.roles', icon: KeyRound, requiredPermission: 'roles:read' }

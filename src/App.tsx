@@ -11,7 +11,6 @@ import { AttendanceView } from '@/components/views/attendance-view';
 import { BranchesView } from '@/components/views/branches-view';
 import { EmployeeWorkspace } from '@/components/views/employee-workspace';
 import { EmployeesView } from '@/components/views/employees-view';
-import { OverviewView } from '@/components/views/overview-view';
 import { PersonalAttendanceView } from '@/components/views/personal-attendance-view';
 import { PersonalOverviewView } from '@/components/views/personal-overview-view';
 import { RoadmapView } from '@/components/views/roadmap-view';
@@ -36,7 +35,7 @@ export default function App() {
   const { route, search, navigate } = useAppRouter();
   const isDemoMode = new URLSearchParams(search).get('demo') === '1';
   const [session, setSession] = useState<SessionData | null>(() => loadSession());
-  const [activeSection, setActiveSection] = useState<NavSection>('overview');
+  const [activeSection, setActiveSection] = useState<NavSection>('personal-overview');
   const [overview, setOverview] = useState<TenantOverviewData | null>(null);
   const [loadingOverview, setLoadingOverview] = useState(false);
   const [isOnline, setIsOnline] = useState(() =>
@@ -109,7 +108,7 @@ export default function App() {
 
   function handleAuthenticated(nextSession: SessionData) {
     setSession(nextSession);
-    setActiveSection('overview');
+    setActiveSection('personal-overview');
     navigate('/dashboard', true);
   }
 
@@ -117,7 +116,7 @@ export default function App() {
     const refreshToken = session?.refreshToken;
     setSession(null);
     setOverview(null);
-    setActiveSection('overview');
+    setActiveSection('personal-overview');
     navigate('/login', true);
     await apiLogout(refreshToken);
   }
@@ -218,8 +217,6 @@ export default function App() {
                 : undefined
             }
           />
-        ) : activeSection === 'overview' ? (
-          <OverviewView overview={overview} />
         ) : activeSection === 'branches' ? (
           <BranchesView
             token={session.token}

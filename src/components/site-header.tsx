@@ -26,7 +26,6 @@ import { useI18n, type TranslationKey } from '@/lib/i18n';
 const sectionTitleKeys: Record<NavSection, TranslationKey> = {
   'personal-overview': 'title.overview',
   'personal-attendance': 'title.attendance',
-  overview: 'title.overview',
   branches: 'title.branches',
   employees: 'title.employees',
   roles: 'title.roles',
