@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { toast } from 'sonner';
 import { AppSidebar, type NavSection } from '@/components/app-sidebar';
 import { LandingPage } from '@/components/landing-page';
@@ -17,6 +17,7 @@ import { PersonalOverviewView } from '@/components/views/personal-overview-view'
 import { RoadmapView } from '@/components/views/roadmap-view';
 import { RolesView } from '@/components/views/roles-view';
 import {
+  apiFetchMe,
   apiFetchTenantOverview,
   apiLogout,
   apiRefreshSession,
@@ -62,6 +63,112 @@ export default function App() {
       navigate('/dashboard', true);
     }
   }, [route, session, navigate]);
+
+  const forceExpireLogout = useCallback(async () => {
+    const refreshToken = session?.refreshToken;
+    setSession(null);
+    setOverview(null);
+    setActiveSection('personal-overview');
+    navigate('/login', true);
+    toast.info(t('common.sessionExpired'));
+    await apiLogout(refreshToken);
+  }, [session?.refreshToken, navigate, t]);
+
+  const sessionRef = useRef<SessionData | null>(session);
+  useEffect(() => {
+    sessionRef.current = session;
+  }, [session]);
+
+  // Proactive /auth/me check: loads fresh profile, verifies expiration, and rotates token in 24h-60h window
+  const verifySession = useCallback(async () => {
+    const current = sessionRef.current;
+    if (route !== '/dashboard' || !current?.token) return;
+
+    // Fast client-side check if refresh token is already past expiry
+    if (current.refreshExpiresAt && new Date(current.refreshExpiresAt).getTime() <= Date.now()) {
+      await forceExpireLogout();
+      return;
+    }
+
+    if (!navigator.onLine) return;
+
+    try {
+      const me = await apiFetchMe(current.token, current.activeCompanyId);
+      const synced: SessionData = {
+        ...current,
+        expiresAt: me.session.expiresAt ?? current.expiresAt ?? null,
+        user: {
+          id: me.user.id,
+          name: me.user.name,
+          username: me.user.username,
+          email: me.user.email,
+          phone: me.user.phone,
+          photoUrl: me.user.photoUrl,
+          isPlatformAdmin: me.user.isPlatformAdmin
+        },
+        companies: me.companies.length > 0 ? me.companies : current.companies
+      };
+      saveSession(synced);
+      sessionRef.current = synced;
+
+      // Sliding refresh window: if session age is > 24h and < 60h, rotate token silently
+      if (me.session.shouldRefresh) {
+        const refreshed = await apiRefreshSession(synced);
+        if (refreshed) {
+          setSession(refreshed);
+          return;
+        }
+        await forceExpireLogout();
+        return;
+      }
+
+      // Only trigger React state update if profile fields changed (avoid re-fetch loop)
+      if (
+        synced.user.name !== current.user.name ||
+        synced.user.email !== current.user.email ||
+        synced.companies.length !== current.companies.length ||
+        synced.expiresAt !== current.expiresAt
+      ) {
+        setSession(synced);
+      }
+    } catch (err) {
+      if (err instanceof UnauthorizedError) {
+        const refreshed = await apiRefreshSession(current);
+        if (refreshed) {
+          setSession(refreshed);
+          return;
+        }
+        await forceExpireLogout();
+      }
+    }
+  }, [route, forceExpireLogout]);
+
+  // Verify on /dashboard entry, on tab focus, and every 15 minutes
+  useEffect(() => {
+    if (route !== '/dashboard' || !session?.token) return;
+    void verifySession();
+
+    const interval = window.setInterval(() => {
+      void verifySession();
+    }, 15 * 60 * 1000);
+
+    const onVisibility = () => {
+      if (document.visibilityState === 'visible') {
+        void verifySession();
+      }
+    };
+    const onFocus = () => {
+      void verifySession();
+    };
+    document.addEventListener('visibilitychange', onVisibility);
+    window.addEventListener('focus', onFocus);
+
+    return () => {
+      window.clearInterval(interval);
+      document.removeEventListener('visibilitychange', onVisibility);
+      window.removeEventListener('focus', onFocus);
+    };
+  }, [route, session?.token, verifySession]);
 
   const refreshOverview = useCallback(async () => {
     if (route !== '/dashboard' || !session?.token || !session.activeCompanyId) {

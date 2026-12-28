@@ -15,16 +15,51 @@ export interface CompanyMembership {
 export interface SessionData {
   token: string;
   refreshToken: string;
+  expiresAt?: string | null;
+  refreshExpiresAt?: string | null;
   activeCompanyId: string | null;
   user: {
     id: string;
     name: string;
     username: string;
-    email: string;
+    email: string | null;
     phone: string | null;
+    photoUrl?: string | null;
     isPlatformAdmin: boolean;
   };
   companies: CompanyMembership[];
+}
+
+export interface MeResponseData {
+  user: {
+    id: string;
+    name: string;
+    username: string;
+    email: string | null;
+    phone: string | null;
+    photoUrl: string | null;
+    isActive: boolean;
+    lastLoginAt: string | null;
+    isPlatformAdmin: boolean;
+    platformRole: string | null;
+  };
+  companies: CompanyMembership[];
+  activeCompany: {
+    companyId: string;
+    employeeId: string;
+    roles: string[];
+    permissions: string[];
+  } | null;
+  session: {
+    tokenId: string;
+    issuedAt: string | null;
+    expiresAt: string | null;
+    ageHours: number;
+    remainingHours: number | null;
+    rotateAfterHours: number;
+    ttlHours: number;
+    shouldRefresh: boolean;
+  };
 }
 
 export interface BranchItem {
@@ -159,6 +194,8 @@ export async function apiLogin(identity: string, password: string): Promise<Sess
   const session: SessionData = {
     token: json.data.token,
     refreshToken: json.data.refreshToken,
+    expiresAt: json.data.expiresAt ?? null,
+    refreshExpiresAt: json.data.refreshExpiresAt ?? null,
     activeCompanyId: json.data.companies[0]?.companyId ?? null,
     user: json.data.user,
     companies: json.data.companies
@@ -196,25 +233,56 @@ export class UnauthorizedError extends Error {
   }
 }
 
+let refreshInFlight: Promise<SessionData | null> | null = null;
+
 export async function apiRefreshSession(session: SessionData): Promise<SessionData | null> {
-  try {
-    const res = await fetch(`${API_BASE_URL}/auth/refresh-token`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ refreshToken: session.refreshToken })
-    });
-    if (!res.ok) return null;
-    const json = await res.json();
-    const updated: SessionData = {
-      ...session,
-      token: json.data.token,
-      refreshToken: json.data.refreshToken
-    };
-    saveSession(updated);
-    return updated;
-  } catch {
-    return null;
+  if (refreshInFlight) return refreshInFlight;
+
+  refreshInFlight = (async () => {
+    try {
+      const res = await fetch(`${API_BASE_URL}/auth/refresh-token`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ refreshToken: session.refreshToken })
+      });
+      if (!res.ok) return null;
+      const json = await res.json();
+      const updated: SessionData = {
+        ...session,
+        token: json.data.token,
+        refreshToken: json.data.refreshToken,
+        expiresAt: json.data.expiresAt ?? session.expiresAt ?? null,
+        refreshExpiresAt: json.data.refreshExpiresAt ?? session.refreshExpiresAt ?? null
+      };
+      saveSession(updated);
+      return updated;
+    } catch {
+      return null;
+    } finally {
+      refreshInFlight = null;
+    }
+  })();
+
+  return refreshInFlight;
+}
+
+export async function apiFetchMe(
+  token: string,
+  companyId?: string | null
+): Promise<MeResponseData> {
+  const headers: HeadersInit = {
+    Authorization: `Bearer ${token}`,
+    ...(companyId ? { 'X-Company-Id': companyId } : {})
+  };
+  const res = await fetch(`${API_BASE_URL}/auth/me`, { headers });
+  const json = await res.json().catch(() => null);
+  if (res.status === 401) {
+    throw new UnauthorizedError(json?.message ?? 'Session expired. Please sign in again.');
   }
+  if (!res.ok) {
+    throw new Error(json?.message ?? 'Failed to fetch user profile');
+  }
+  return json.data as MeResponseData;
 }
 
 export async function apiFetchTenantOverview(
