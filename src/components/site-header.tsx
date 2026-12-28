@@ -113,9 +113,6 @@ export function SiteHeader({
             <DropdownMenuContent align="end" className="w-72">
               <DropdownMenuLabel className="flex items-center justify-between text-xs">
                 <span>{t('notif.title')}</span>
-                <Badge variant="outline" className="text-[10px] font-mono">
-                  v1.0.1
-                </Badge>
               </DropdownMenuLabel>
               <DropdownMenuSeparator />
               <div className="px-3 py-5 text-center space-y-1">
