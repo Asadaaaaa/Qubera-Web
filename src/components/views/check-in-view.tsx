@@ -2,10 +2,6 @@ import { useCallback, useEffect, useMemo, useRef, useState, type ChangeEvent } f
 import {
   Camera,
   CheckCircle2,
-  ChevronDown,
-  ChevronUp,
-  Clock,
-  LocateFixed,
   LogIn,
   LogOut,
   MapPin,
@@ -38,12 +34,9 @@ interface CheckInViewProps {
   token: string;
   companyId: string;
   isOnline: boolean;
-  /** Optional pre-loaded attendance overview (used by Focused Employee View) */
   externalData?: AttendanceOverviewData | null;
   onDataUpdated?: () => Promise<void>;
-  /** Optional callback to jump to Locations setup (only shown to users with branches:manage) */
   onOpenLocations?: () => void;
-  /** Compact mode without outer page padding (for embedded employee workspace) */
   embedded?: boolean;
 }
 
@@ -101,30 +94,22 @@ export function CheckInView({
   onOpenLocations,
   embedded = false
 }: CheckInViewProps) {
-  const { t, locale } = useI18n();
+  const { t } = useI18n();
   const [internalData, setInternalData] = useState<AttendanceOverviewData | null>(null);
   const [loading, setLoading] = useState(externalData === undefined);
-  const [now, setNow] = useState(() => new Date());
 
   const data = externalData !== undefined ? externalData : internalData;
 
   const [selectedLocationId, setSelectedLocationId] = useState('');
   const [selectedShiftId, setSelectedShiftId] = useState('none');
-  const [latInput, setLatInput] = useState('');
-  const [lngInput, setLngInput] = useState('');
-  const [gpsStatus, setGpsStatus] = useState<'idle' | 'locating' | 'ready' | 'error'>('idle');
-  const [showManualCoords, setShowManualCoords] = useState(false);
+  const [coords, setCoords] = useState<{ lat: number; lng: number } | null>(null);
+  const [gpsState, setGpsState] = useState<'locating' | 'ready' | 'error'>('locating');
   const [qrInput, setQrInput] = useState('');
   const [reasonInput, setReasonInput] = useState('');
   const [photoDataUrl, setPhotoDataUrl] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
-
-  // Live clock (1s)
-  useEffect(() => {
-    const id = window.setInterval(() => setNow(new Date()), 1000);
-    return () => window.clearInterval(id);
-  }, []);
+  const locatingRef = useRef(false);
 
   const loadSelf = useCallback(async () => {
     if (externalData !== undefined) return;
@@ -154,32 +139,41 @@ export function CheckInView({
     }
   }, [data, selectedLocationId, selectedShiftId]);
 
-  const requestGps = useCallback((silent = false) => {
-    if (!navigator.geolocation) {
-      setGpsStatus('error');
-      if (!silent) toast.error(t('attendance.gpsError'));
+  // Auto-fetch user GPS immediately on mount and poll every 3 seconds
+  useEffect(() => {
+    if (typeof navigator === 'undefined' || !navigator.geolocation) {
+      setGpsState('error');
       return;
     }
-    setGpsStatus('locating');
-    navigator.geolocation.getCurrentPosition(
-      (pos) => {
-        setLatInput(pos.coords.latitude.toFixed(6));
-        setLngInput(pos.coords.longitude.toFixed(6));
-        setGpsStatus('ready');
-        if (!silent) toast.success(t('attendance.gpsSuccess'));
-      },
-      () => {
-        setGpsStatus('error');
-        if (!silent) toast.error(t('attendance.gpsError'));
-      },
-      { enableHighAccuracy: true, timeout: 8000 }
-    );
-  }, [t]);
 
-  // Attempt silent GPS lock on mount
-  useEffect(() => {
-    requestGps(true);
-  }, [requestGps]);
+    let cancelled = false;
+    const pollGps = () => {
+      if (locatingRef.current) return;
+      locatingRef.current = true;
+      navigator.geolocation.getCurrentPosition(
+        (pos) => {
+          locatingRef.current = false;
+          if (cancelled) return;
+          setCoords({ lat: pos.coords.latitude, lng: pos.coords.longitude });
+          setGpsState('ready');
+        },
+        () => {
+          locatingRef.current = false;
+          if (cancelled) return;
+          setGpsState((prev) => (prev === 'ready' ? 'ready' : 'error'));
+        },
+        { enableHighAccuracy: true, timeout: 2500, maximumAge: 1000 }
+      );
+    };
+
+    pollGps();
+    const timer = window.setInterval(pollGps, 3000);
+
+    return () => {
+      cancelled = true;
+      window.clearInterval(timer);
+    };
+  }, []);
 
   const selectedLocation = useMemo(
     () => data?.locations.find((l) => l.id === selectedLocationId) ?? null,
@@ -194,17 +188,11 @@ export function CheckInView({
     return list[0] ?? null;
   }, [data, selectedShiftId]);
 
-  const hasCoords =
-    latInput.trim() !== '' &&
-    lngInput.trim() !== '' &&
-    Number.isFinite(Number(latInput)) &&
-    Number.isFinite(Number(lngInput));
-
   const distancePreview = useMemo(() => {
-    if (!selectedLocation || !hasCoords) return null;
+    if (!selectedLocation || !coords) return null;
     const meters = haversineMeters(
-      Number(latInput),
-      Number(lngInput),
+      coords.lat,
+      coords.lng,
       selectedLocation.latitude,
       selectedLocation.longitude
     );
@@ -212,7 +200,7 @@ export function CheckInView({
       meters,
       withinRadius: meters <= selectedLocation.radiusMeters
     };
-  }, [selectedLocation, hasCoords, latInput, lngInput]);
+  }, [selectedLocation, coords]);
 
   const isOutsideRadius = distancePreview ? !distancePreview.withinRadius : false;
   const requiresPhotoNow = Boolean(isOutsideRadius || selectedLocation?.requirePhoto);
@@ -232,17 +220,16 @@ export function CheckInView({
 
   async function handleCheck(action: 'in' | 'out') {
     if (!selectedLocation) return;
-    if (action === 'in' && !hasCoords) {
+    if (action === 'in' && !coords) {
       toast.error(t('attendance.gpsRequiredError'));
-      setShowManualCoords(true);
       return;
     }
     setSubmitting(true);
     try {
       const res = await apiClockAction(token, companyId, action, {
         branchLocationId: selectedLocation.id,
-        latitude: hasCoords ? Number(latInput) : selectedLocation.latitude,
-        longitude: hasCoords ? Number(lngInput) : selectedLocation.longitude,
+        latitude: coords ? coords.lat : selectedLocation.latitude,
+        longitude: coords ? coords.lng : selectedLocation.longitude,
         shiftId: action === 'in' && selectedShiftId !== 'none' ? selectedShiftId : undefined,
         qrToken: action === 'in' ? qrInput.trim() || undefined : undefined,
         reason: action === 'in' ? reasonInput.trim() || undefined : undefined,
@@ -269,23 +256,10 @@ export function CheckInView({
     }
   }
 
-  const timeString = now.toLocaleTimeString('en-GB', {
-    hour: '2-digit',
-    minute: '2-digit',
-    second: '2-digit'
-  });
-  const dateString = now.toLocaleDateString(locale === 'id' ? 'id-ID' : 'en-US', {
-    weekday: 'long',
-    day: 'numeric',
-    month: 'long',
-    year: 'numeric'
-  });
-
   if (loading && !data) {
     return (
-      <div className={embedded ? 'space-y-4' : 'w-full min-w-0 p-4 lg:p-6 space-y-4'}>
-        <Skeleton className="h-28 w-full rounded-xl" />
-        <Skeleton className="h-64 w-full rounded-xl" />
+      <div className={embedded ? '' : 'w-full min-w-0 p-4 lg:p-6'}>
+        <Skeleton className="h-56 w-full rounded-xl" />
       </div>
     );
   }
@@ -296,354 +270,268 @@ export function CheckInView({
   const isCheckedIn = Boolean(todayAtt?.clockInAt);
   const isCompleted = Boolean(todayAtt?.clockInAt && todayAtt?.clockOutAt);
 
+  const checkInWindowText = !selectedShift
+    ? '—'
+    : selectedShift.timeMode === 'flexible'
+      ? t('attendance.targetHoursUnit', {
+          hours: Math.round((selectedShift.targetWorkMinutes / 60) * 10) / 10
+        })
+      : selectedShift.checkInOpenTime && selectedShift.checkInCloseTime
+        ? `${selectedShift.checkInOpenTime} – ${selectedShift.checkInCloseTime}`
+        : selectedShift.startTime;
+
+  const checkOutTimeText = !selectedShift
+    ? '—'
+    : selectedShift.dayMode === 'flexible' && selectedShift.timeMode === 'flexible'
+      ? t('attendance.targetDaysUnit', { count: selectedShift.targetDaysPerWeek })
+      : `${selectedShift.endTime}${selectedShift.isOvernight ? ` ${t('attendance.nextDayBadge')}` : ''}`;
+
   return (
-    <div className={embedded ? 'space-y-4' : 'w-full min-w-0 p-4 lg:p-6'}>
-      <div className={embedded ? 'space-y-4' : 'mx-auto max-w-2xl space-y-4'}>
-        {/* Live Clock & Today Status Hero Card */}
-        <Card>
-          <CardContent className="pt-6 pb-5">
-            <div className="flex flex-col items-center text-center space-y-2">
-              <Badge variant={isCompleted || isCheckedIn ? 'default' : 'outline'}>
-                {!todayAtt
-                  ? t('attendance.notClockedIn')
-                  : isCompleted
-                    ? t('attendance.completed')
-                    : todayAtt.status === 'pending_approval'
-                      ? t('attendance.pendingApproval')
-                      : t('attendance.clockedIn')}
-              </Badge>
-              <div className="font-mono text-4xl font-semibold tracking-tight tabular-nums sm:text-5xl">
-                {timeString}
-              </div>
-              <p className="text-xs text-muted-foreground">{dateString}</p>
-            </div>
-
-            <div className="mt-5 grid grid-cols-3 divide-x rounded-lg border bg-muted/30 py-2.5 text-center">
-              <div className="px-2">
-                <div className="text-[11px] text-muted-foreground">{t('attendance.colClockIn')}</div>
-                <div className="mt-0.5 font-mono text-sm font-medium">
-                  {formatTimeShort(todayAtt?.clockInAt ?? null)}
-                </div>
-              </div>
-              <div className="px-2">
-                <div className="text-[11px] text-muted-foreground">{t('attendance.colClockOut')}</div>
-                <div className="mt-0.5 font-mono text-sm font-medium">
-                  {formatTimeShort(todayAtt?.clockOutAt ?? null)}
-                </div>
-              </div>
-              <div className="px-2">
-                <div className="text-[11px] text-muted-foreground">{t('attendance.colDistance')}</div>
-                <div className="mt-0.5 font-mono text-sm font-medium">
-                  {todayAtt?.clockInDistanceMeters !== null &&
-                  todayAtt?.clockInDistanceMeters !== undefined
-                    ? `${todayAtt.clockInDistanceMeters}m`
-                    : '—'}
-                </div>
-              </div>
-            </div>
-          </CardContent>
-        </Card>
-
-        {/* Check In / Out Form Card (No Map) */}
-        <Card>
-          <CardHeader className="pb-3">
-            <CardTitle className="flex items-center gap-2 text-base">
-              <Clock className="size-4" />
-              {t('attendance.tabClock')}
-            </CardTitle>
+    <div className={embedded ? '' : 'w-full min-w-0 p-4 lg:p-6'}>
+      <Card>
+        <CardHeader className="flex flex-row items-start justify-between gap-3 space-y-0 pb-3">
+          <div className="space-y-1">
+            <CardTitle className="text-base">{t('attendance.tabClock')}</CardTitle>
             <CardDescription>{t('attendance.checkInCardDesc')}</CardDescription>
-          </CardHeader>
-          <CardContent className="space-y-4">
-            {locations.length === 0 ? (
-              <div className="rounded-lg border border-dashed p-6 text-center text-sm text-muted-foreground space-y-3">
-                <p>{t('attendance.noLocationWarning')}</p>
-                {onOpenLocations && (
-                  <Button size="sm" onClick={onOpenLocations}>
-                    <MapPin className="mr-1.5 size-4" />
-                    {t('attendance.addLocation')}
-                  </Button>
-                )}
-              </div>
-            ) : isCompleted ? (
-              <div className="flex flex-col items-center gap-2 rounded-lg border bg-muted/30 py-6 text-center">
-                <CheckCircle2 className="size-6" />
-                <div className="text-sm font-medium">{t('attendance.completedTodayTitle')}</div>
-                <p className="text-xs text-muted-foreground">
-                  {t('attendance.completedTodayDesc', {
-                    inTime: formatTimeShort(todayAtt?.clockInAt ?? null),
-                    outTime: formatTimeShort(todayAtt?.clockOutAt ?? null)
-                  })}
-                </p>
-              </div>
-            ) : (
-              <>
-                <div className="grid gap-3 sm:grid-cols-2">
-                  <div className="space-y-1.5">
-                    <Label>{t('attendance.selectLocation')}</Label>
-                    <Select value={selectedLocationId} onValueChange={setSelectedLocationId}>
-                      <SelectTrigger className="w-full">
-                        <SelectValue />
-                      </SelectTrigger>
-                      <SelectContent>
-                        {locations.map((loc) => (
-                          <SelectItem key={loc.id} value={loc.id}>
-                            {loc.name} ({loc.radiusMeters}m)
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
-                  </div>
-                  <div className="space-y-1.5">
-                    <Label>{t('attendance.selectShift')}</Label>
-                    <Select value={selectedShiftId} onValueChange={setSelectedShiftId}>
-                      <SelectTrigger className="w-full">
-                        <SelectValue />
-                      </SelectTrigger>
-                      <SelectContent>
-                        <SelectItem value="none">{t('attendance.noShift')}</SelectItem>
-                        {shifts.map((s) => (
-                          <SelectItem key={s.id} value={s.id}>
-                            {s.name} ({s.startTime}–{s.endTime})
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
-                  </div>
-                </div>
+          </div>
+          <Badge variant={isCompleted || isCheckedIn ? 'default' : 'outline'} className="shrink-0">
+            {!todayAtt
+              ? t('attendance.notClockedIn')
+              : isCompleted
+                ? t('attendance.completed')
+                : todayAtt.status === 'pending_approval'
+                  ? t('attendance.pendingApproval')
+                  : t('attendance.clockedIn')}
+          </Badge>
+        </CardHeader>
 
-                {selectedShift && (
-                  <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border bg-muted/20 px-3 py-2 text-xs text-muted-foreground">
-                    {selectedShift.timeMode === 'flexible' ? (
-                      <span>
-                        {t('attendance.timeModeFlexible')}:{' '}
-                        <span className="font-mono font-medium text-foreground">
-                          {t('attendance.targetHoursUnit', {
-                            hours: Math.round((selectedShift.targetWorkMinutes / 60) * 10) / 10
-                          })}
-                        </span>
-                      </span>
-                    ) : (
-                      <span>
-                        {t('attendance.checkInWindow')}:{' '}
-                        <span className="font-mono font-medium text-foreground">
-                          {selectedShift.checkInOpenTime && selectedShift.checkInCloseTime
-                            ? `${selectedShift.checkInOpenTime} – ${selectedShift.checkInCloseTime}`
-                            : selectedShift.startTime}
-                        </span>{' '}
-                        ({t('attendance.startTime')}{' '}
-                        <span className="font-mono text-foreground">{selectedShift.startTime}</span>)
-                      </span>
-                    )}
-                    <span>
-                      {selectedShift.dayMode === 'flexible' ? (
-                        <span className="font-mono font-medium text-foreground">
-                          {t('attendance.targetDaysUnit', { count: selectedShift.targetDaysPerWeek })}
-                        </span>
-                      ) : (
-                        <>
-                          {t('attendance.endTime')}:{' '}
-                          <span className="font-mono font-medium text-foreground">
-                            {selectedShift.endTime}
-                            {selectedShift.isOvernight ? ` ${t('attendance.nextDayBadge')}` : ''}
-                          </span>
-                        </>
-                      )}
-                    </span>
-                  </div>
-                )}
-
-                {/* GPS Status Bar (Clean, No Map) */}
-                <div className="rounded-lg border bg-muted/30 p-3 space-y-2">
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <div className="flex flex-wrap items-center gap-2 text-xs">
-                      <LocateFixed className="size-3.5 text-muted-foreground" />
-                      {gpsStatus === 'locating' ? (
-                        <span className="text-muted-foreground">{t('attendance.gpsLocating')}</span>
-                      ) : distancePreview ? (
-                        <>
-                          <span className="font-mono font-medium">{distancePreview.meters}m</span>
-                          <Badge variant={distancePreview.withinRadius ? 'default' : 'outline'}>
-                            {distancePreview.withinRadius
-                              ? t('attendance.withinRadius')
-                              : t('attendance.outsideRadius')}
-                          </Badge>
-                        </>
-                      ) : (
-                        <span className="text-muted-foreground">{t('attendance.gpsNotReady')}</span>
-                      )}
-                    </div>
-                    <Button
-                      type="button"
-                      variant="outline"
-                      size="sm"
-                      className="h-7 px-2.5 text-xs"
-                      onClick={() => requestGps(false)}
-                    >
-                      <LocateFixed className="mr-1.5 size-3" />
-                      {t('attendance.useMyGps')}
-                    </Button>
-                  </div>
-
-                  <div>
-                    <button
-                      type="button"
-                      onClick={() => setShowManualCoords((prev) => !prev)}
-                      className="inline-flex items-center gap-1 text-[11px] text-muted-foreground hover:text-foreground"
-                    >
-                      {showManualCoords ? (
-                        <ChevronUp className="size-3" />
-                      ) : (
-                        <ChevronDown className="size-3" />
-                      )}
-                      {t('attendance.manualCoordsToggle')}
-                    </button>
-                    {showManualCoords && (
-                      <div className="mt-2 grid grid-cols-2 gap-2">
-                        <div className="space-y-1">
-                          <Label className="text-[11px]">{t('attendance.latitude')}</Label>
-                          <Input
-                            value={latInput}
-                            onChange={(e) => setLatInput(e.target.value)}
-                            placeholder="-6.200000"
-                            className="h-8 font-mono text-xs"
-                          />
-                        </div>
-                        <div className="space-y-1">
-                          <Label className="text-[11px]">{t('attendance.longitude')}</Label>
-                          <Input
-                            value={lngInput}
-                            onChange={(e) => setLngInput(e.target.value)}
-                            placeholder="106.800000"
-                            className="h-8 font-mono text-xs"
-                          />
-                        </div>
-                      </div>
-                    )}
-                  </div>
-                </div>
-
-                {isCheckedIn ? (
-                  <p className="text-xs text-muted-foreground">
-                    {t('attendance.checkOutNoRadiusNote')}
-                  </p>
-                ) : (
+        <CardContent className="space-y-4">
+          {/* Distance, Check-In Window, and Check-Out Time */}
+          <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
+            <div className="rounded-lg border bg-muted/30 px-3 py-2.5">
+              <div className="text-[11px] text-muted-foreground">{t('attendance.distanceLabel')}</div>
+              <div className="mt-1 flex flex-wrap items-center gap-1.5">
+                {distancePreview ? (
                   <>
-                    {selectedLocation?.requireQr && selectedLocation?.requireWifi && (
-                      <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
-                        <ShieldCheck className="size-3.5 shrink-0" />
-                        {t('attendance.bothRuleNotice')}
-                      </p>
-                    )}
+                    <span className="font-mono text-sm font-semibold tabular-nums">
+                      {distancePreview.meters}m
+                    </span>
+                    <Badge
+                      variant={distancePreview.withinRadius ? 'default' : 'outline'}
+                      className="text-[10px]"
+                    >
+                      {distancePreview.withinRadius
+                        ? t('attendance.withinRadius')
+                        : t('attendance.outsideRadius')}
+                    </Badge>
+                  </>
+                ) : gpsState === 'error' ? (
+                  <span className="text-xs text-muted-foreground">{t('attendance.gpsNotReady')}</span>
+                ) : (
+                  <span className="text-xs text-muted-foreground">{t('attendance.gpsLocating')}</span>
+                )}
+              </div>
+            </div>
 
-                    {selectedLocation?.requireQr && (
-                      <div className="space-y-1.5">
-                        <Label>{t('attendance.qrTokenLabel')}</Label>
-                        <Input
-                          value={qrInput}
-                          onChange={(e) => setQrInput(e.target.value.toUpperCase())}
-                          placeholder={t('attendance.qrTokenPlaceholder')}
-                          className="font-mono uppercase"
-                        />
-                      </div>
-                    )}
+            <div className="rounded-lg border bg-muted/30 px-3 py-2.5">
+              <div className="text-[11px] text-muted-foreground">
+                {t('attendance.checkInWindow')}
+              </div>
+              <div className="mt-1 font-mono text-sm font-semibold tabular-nums">
+                {checkInWindowText}
+              </div>
+            </div>
 
-                    {selectedLocation?.requireWifi && !selectedLocation?.requireQr && (
-                      <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
-                        <Wifi className="size-3.5 shrink-0" />
-                        {t('attendance.wifiNotice')}
-                      </p>
-                    )}
+            <div className="rounded-lg border bg-muted/30 px-3 py-2.5">
+              <div className="text-[11px] text-muted-foreground">{t('attendance.endTime')}</div>
+              <div className="mt-1 font-mono text-sm font-semibold tabular-nums">
+                {checkOutTimeText}
+              </div>
+            </div>
+          </div>
 
-                    {(isOutsideRadius || requiresPhotoNow) && (
-                      <div className="space-y-3 rounded-lg border p-3">
-                        {isOutsideRadius && (
-                          <div className="space-y-1.5">
-                            <Label>
-                              {t('attendance.reasonLabel')} *
-                              <span className="ml-2 text-xs font-normal text-muted-foreground">
-                                {t('attendance.reasonRequiredNote')}
-                              </span>
-                            </Label>
-                            <Input
-                              value={reasonInput}
-                              onChange={(e) => setReasonInput(e.target.value)}
-                              placeholder={t('attendance.reasonPlaceholder')}
-                            />
-                          </div>
-                        )}
+          {locations.length === 0 ? (
+            <div className="rounded-lg border border-dashed p-6 text-center text-sm text-muted-foreground space-y-3">
+              <p>{t('attendance.noLocationWarning')}</p>
+              {onOpenLocations && (
+                <Button size="sm" onClick={onOpenLocations}>
+                  <MapPin className="mr-1.5 size-4" />
+                  {t('attendance.addLocation')}
+                </Button>
+              )}
+            </div>
+          ) : isCompleted ? (
+            <div className="flex flex-col items-center gap-2 rounded-lg border bg-muted/30 py-6 text-center">
+              <CheckCircle2 className="size-6" />
+              <div className="text-sm font-medium">{t('attendance.completedTodayTitle')}</div>
+              <p className="text-xs text-muted-foreground">
+                {t('attendance.completedTodayDesc', {
+                  inTime: formatTimeShort(todayAtt?.clockInAt ?? null),
+                  outTime: formatTimeShort(todayAtt?.clockOutAt ?? null)
+                })}
+              </p>
+            </div>
+          ) : (
+            <>
+              <div className="grid gap-3 sm:grid-cols-2">
+                <div className="space-y-1.5">
+                  <Label className="text-xs">{t('attendance.selectLocation')}</Label>
+                  <Select value={selectedLocationId} onValueChange={setSelectedLocationId}>
+                    <SelectTrigger className="w-full">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {locations.map((loc) => (
+                        <SelectItem key={loc.id} value={loc.id}>
+                          {loc.name} ({loc.radiusMeters}m)
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+                <div className="space-y-1.5">
+                  <Label className="text-xs">{t('attendance.selectShift')}</Label>
+                  <Select value={selectedShiftId} onValueChange={setSelectedShiftId}>
+                    <SelectTrigger className="w-full">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="none">{t('attendance.noShift')}</SelectItem>
+                      {shifts.map((s) => (
+                        <SelectItem key={s.id} value={s.id}>
+                          {s.name}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+              </div>
+
+              {isCheckedIn ? (
+                <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
+                  <span>
+                    {t('attendance.colClockIn')}:{' '}
+                    <span className="font-mono font-medium text-foreground">
+                      {formatTimeShort(todayAtt?.clockInAt ?? null)}
+                    </span>
+                  </span>
+                  <span>{t('attendance.checkOutNoRadiusNote')}</span>
+                </div>
+              ) : (
+                <>
+                  {selectedLocation?.requireQr && selectedLocation?.requireWifi && (
+                    <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
+                      <ShieldCheck className="size-3.5 shrink-0" />
+                      {t('attendance.bothRuleNotice')}
+                    </p>
+                  )}
+
+                  {selectedLocation?.requireQr && (
+                    <div className="space-y-1.5">
+                      <Label className="text-xs">{t('attendance.qrTokenLabel')}</Label>
+                      <Input
+                        value={qrInput}
+                        onChange={(e) => setQrInput(e.target.value.toUpperCase())}
+                        placeholder={t('attendance.qrTokenPlaceholder')}
+                        className="font-mono uppercase"
+                      />
+                    </div>
+                  )}
+
+                  {selectedLocation?.requireWifi && !selectedLocation?.requireQr && (
+                    <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
+                      <Wifi className="size-3.5 shrink-0" />
+                      {t('attendance.wifiNotice')}
+                    </p>
+                  )}
+
+                  {(isOutsideRadius || requiresPhotoNow) && (
+                    <div className="space-y-3 rounded-lg border p-3">
+                      {isOutsideRadius && (
                         <div className="space-y-1.5">
-                          <Label>
-                            {t('attendance.photoLabel')} *
-                            <span className="ml-2 text-xs font-normal text-muted-foreground">
-                              {t('attendance.photoRequiredNote')}
+                          <Label className="text-xs">
+                            {t('attendance.reasonLabel')} *
+                            <span className="ml-2 font-normal text-muted-foreground">
+                              {t('attendance.reasonRequiredNote')}
                             </span>
                           </Label>
-                          <div className="flex items-center gap-3">
-                            <input
-                              ref={fileInputRef}
-                              type="file"
-                              accept="image/jpeg,image/png,image/webp"
-                              capture="user"
-                              className="hidden"
-                              onChange={handlePhotoChange}
+                          <Input
+                            value={reasonInput}
+                            onChange={(e) => setReasonInput(e.target.value)}
+                            placeholder={t('attendance.reasonPlaceholder')}
+                          />
+                        </div>
+                      )}
+                      <div className="space-y-1.5">
+                        <Label className="text-xs">
+                          {t('attendance.photoLabel')} *
+                          <span className="ml-2 font-normal text-muted-foreground">
+                            {t('attendance.photoRequiredNote')}
+                          </span>
+                        </Label>
+                        <div className="flex items-center gap-3">
+                          <input
+                            ref={fileInputRef}
+                            type="file"
+                            accept="image/jpeg,image/png,image/webp"
+                            capture="user"
+                            className="hidden"
+                            onChange={handlePhotoChange}
+                          />
+                          <Button
+                            type="button"
+                            variant="outline"
+                            size="sm"
+                            onClick={() => fileInputRef.current?.click()}
+                          >
+                            <Upload className="mr-1.5 size-3.5" />
+                            {t('attendance.photoUpload')}
+                          </Button>
+                          {photoDataUrl && (
+                            <img
+                              src={photoDataUrl}
+                              alt="Preview"
+                              className="size-10 rounded-md border object-cover"
                             />
-                            <Button
-                              type="button"
-                              variant="outline"
-                              size="sm"
-                              onClick={() => fileInputRef.current?.click()}
-                            >
-                              <Upload className="mr-1.5 size-3.5" />
-                              {t('attendance.photoUpload')}
-                            </Button>
-                            {photoDataUrl && (
-                              <img
-                                src={photoDataUrl}
-                                alt="Preview"
-                                className="size-10 rounded-md border object-cover"
-                              />
-                            )}
-                          </div>
+                          )}
                         </div>
                       </div>
-                    )}
-                  </>
-                )}
-
-                {/* Single Prominent Primary Action */}
-                <div className="pt-1">
-                  {!isCheckedIn ? (
-                    <Button
-                      size="lg"
-                      className="w-full"
-                      disabled={!isOnline || submitting}
-                      onClick={() => void handleCheck('in')}
-                    >
-                      {requiresPhotoNow ? (
-                        <Camera className="mr-2 size-4" />
-                      ) : (
-                        <LogIn className="mr-2 size-4" />
-                      )}
-                      {t('attendance.clockInBtn')}
-                    </Button>
-                  ) : (
-                    <Button
-                      size="lg"
-                      variant="default"
-                      className="w-full"
-                      disabled={!isOnline || submitting}
-                      onClick={() => void handleCheck('out')}
-                    >
-                      <LogOut className="mr-2 size-4" />
-                      {t('attendance.clockOutBtn')}
-                    </Button>
+                    </div>
                   )}
-                </div>
-              </>
-            )}
-          </CardContent>
-        </Card>
-      </div>
+                </>
+              )}
+
+              {/* Primary Check In / Out CTA inside the top card */}
+              {!isCheckedIn ? (
+                <Button
+                  size="lg"
+                  className="w-full"
+                  disabled={!isOnline || submitting || !coords}
+                  onClick={() => void handleCheck('in')}
+                >
+                  {requiresPhotoNow ? (
+                    <Camera className="mr-2 size-4" />
+                  ) : (
+                    <LogIn className="mr-2 size-4" />
+                  )}
+                  {t('attendance.clockInBtn')}
+                </Button>
+              ) : (
+                <Button
+                  size="lg"
+                  variant="default"
+                  className="w-full"
+                  disabled={!isOnline || submitting}
+                  onClick={() => void handleCheck('out')}
+                >
+                  <LogOut className="mr-2 size-4" />
+                  {t('attendance.clockOutBtn')}
+                </Button>
+              )}
+            </>
+          )}
+        </CardContent>
+      </Card>
     </div>
   );
 }

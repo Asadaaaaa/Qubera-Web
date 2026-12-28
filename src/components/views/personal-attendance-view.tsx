@@ -28,7 +28,6 @@ import {
   SelectTrigger,
   SelectValue
 } from '@/components/ui/select';
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { CheckInView } from '@/components/views/check-in-view';
 import {
   apiFetchAttendanceOverview,
@@ -66,7 +65,6 @@ export function PersonalAttendanceView({
   onOpenSettings
 }: PersonalAttendanceViewProps) {
   const { t } = useI18n();
-  const [activeTab, setActiveTab] = useState('check-in');
   const [data, setData] = useState<AttendanceOverviewData | null>(null);
   const [detailRecord, setDetailRecord] = useState<AttendanceRecordItem | null>(null);
   const [detailApproval, setDetailApproval] = useState<AttendanceApprovalItem | null>(null);
@@ -287,76 +285,60 @@ export function PersonalAttendanceView({
   );
 
   return (
-    <div className="w-full min-w-0 p-4 lg:p-6 space-y-4">
-      <Tabs value={activeTab} onValueChange={setActiveTab} className="space-y-4">
-        <TabsList className="flex h-auto w-full flex-nowrap justify-start gap-1 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden sm:w-fit">
-          <TabsTrigger value="check-in">{t('attendance.tabClock')}</TabsTrigger>
-          <TabsTrigger value="history">{t('attendance.tabMyHistory')}</TabsTrigger>
-          <TabsTrigger value="approvals">
+    <div className="w-full min-w-0 p-4 lg:p-6 space-y-6">
+      <CheckInView
+        token={session.token}
+        companyId={companyId}
+        isOnline={isOnline}
+        externalData={data}
+        onDataUpdated={loadData}
+        onOpenLocations={onOpenSettings}
+        embedded
+      />
+
+      <Card>
+        <CardHeader>
+          <CardTitle className="text-base">{t('attendance.tabMyHistory')}</CardTitle>
+          <CardDescription>{companyName}</CardDescription>
+        </CardHeader>
+        <CardContent>
+          <DataTable
+            columns={recordColumns}
+            data={myRecords}
+            onRowClick={(row) => setDetailRecord(row)}
+          />
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <CardTitle className="text-base">
             {t('attendance.tabMyApprovals')}
             {pendingCount > 0 ? ` (${pendingCount})` : ''}
-          </TabsTrigger>
-        </TabsList>
-
-        <TabsContent value="check-in">
-          <div className="mx-auto max-w-2xl">
-            <CheckInView
-              token={session.token}
-              companyId={companyId}
-              isOnline={isOnline}
-              externalData={data}
-              onDataUpdated={loadData}
-              onOpenLocations={onOpenSettings}
-              embedded
-            />
-          </div>
-        </TabsContent>
-
-        <TabsContent value="history">
-          <Card>
-            <CardHeader>
-              <CardTitle className="text-base">{t('attendance.tabMyHistory')}</CardTitle>
-              <CardDescription>{companyName}</CardDescription>
-            </CardHeader>
-            <CardContent>
-              <DataTable
-                columns={recordColumns}
-                data={myRecords}
-                onRowClick={(row) => setDetailRecord(row)}
-              />
-            </CardContent>
-          </Card>
-        </TabsContent>
-
-        <TabsContent value="approvals">
-          <Card>
-            <CardHeader>
-              <CardTitle className="text-base">{t('attendance.tabMyApprovals')}</CardTitle>
-              <CardDescription>{companyName}</CardDescription>
-            </CardHeader>
-            <CardContent>
-              <DataTable
-                columns={approvalColumns}
-                data={myApprovals}
-                onRowClick={(row) => setDetailApproval(row)}
-                actionBar={
-                  <Button
-                    size="sm"
-                    disabled={!isOnline}
-                    onClick={() => {
-                      setRequestDate(data?.today ?? new Date().toISOString().slice(0, 10));
-                      setRequestOpen(true);
-                    }}
-                  >
-                    <Plus className="mr-1.5 size-4" />
-                    {t('attendance.submitRequestBtn')}
-                  </Button>
-                }
-              />
-            </CardContent>
-          </Card>
-        </TabsContent>
-      </Tabs>
+          </CardTitle>
+          <CardDescription>{companyName}</CardDescription>
+        </CardHeader>
+        <CardContent>
+          <DataTable
+            columns={approvalColumns}
+            data={myApprovals}
+            onRowClick={(row) => setDetailApproval(row)}
+            actionBar={
+              <Button
+                size="sm"
+                disabled={!isOnline}
+                onClick={() => {
+                  setRequestDate(data?.today ?? new Date().toISOString().slice(0, 10));
+                  setRequestOpen(true);
+                }}
+              >
+                <Plus className="mr-1.5 size-4" />
+                {t('attendance.submitRequestBtn')}
+              </Button>
+            }
+          />
+        </CardContent>
+      </Card>
 
       {/* Record Detail Dialog */}
       <Dialog open={Boolean(detailRecord)} onOpenChange={(o) => !o && setDetailRecord(null)}>
