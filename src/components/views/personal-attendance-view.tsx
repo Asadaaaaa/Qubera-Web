@@ -60,7 +60,6 @@ const approvalCol = createDataTableColumnHelper<AttendanceApprovalItem>();
 export function PersonalAttendanceView({
   session,
   companyId,
-  companyName,
   isOnline,
   onOpenSettings
 }: PersonalAttendanceViewProps) {
@@ -299,7 +298,7 @@ export function PersonalAttendanceView({
       <Card>
         <CardHeader>
           <CardTitle className="text-base">{t('attendance.tabMyHistory')}</CardTitle>
-          <CardDescription>{companyName}</CardDescription>
+          <CardDescription>{t('attendance.myHistoryDesc')}</CardDescription>
         </CardHeader>
         <CardContent>
           <DataTable
@@ -316,7 +315,7 @@ export function PersonalAttendanceView({
             {t('attendance.tabMyApprovals')}
             {pendingCount > 0 ? ` (${pendingCount})` : ''}
           </CardTitle>
-          <CardDescription>{companyName}</CardDescription>
+          <CardDescription>{t('attendance.myApprovalsDesc')}</CardDescription>
         </CardHeader>
         <CardContent>
           <DataTable
