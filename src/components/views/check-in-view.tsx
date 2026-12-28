@@ -5,6 +5,7 @@ import {
   LogIn,
   LogOut,
   MapPin,
+  RotateCcw,
   ShieldCheck,
   Upload,
   Wifi
@@ -13,8 +14,17 @@ import { toast } from 'sonner';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle
+} from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { LocationMap } from '@/components/ui/location-map';
 import {
   Select,
   SelectContent,
@@ -108,8 +118,62 @@ export function CheckInView({
   const [reasonInput, setReasonInput] = useState('');
   const [photoDataUrl, setPhotoDataUrl] = useState('');
   const [submitting, setSubmitting] = useState(false);
+
+  // Modals
+  const [distanceModalOpen, setDistanceModalOpen] = useState(false);
+  const [outOfRangeOpen, setOutOfRangeOpen] = useState(false);
+  const [cameraError, setCameraError] = useState(false);
+
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const videoRef = useRef<HTMLVideoElement>(null);
+  const streamRef = useRef<MediaStream | null>(null);
   const locatingRef = useRef(false);
+
+  const stopCamera = useCallback(() => {
+    if (streamRef.current) {
+      for (const track of streamRef.current.getTracks()) {
+        track.stop();
+      }
+      streamRef.current = null;
+    }
+    if (videoRef.current) {
+      videoRef.current.srcObject = null;
+    }
+  }, []);
+
+  const startCamera = useCallback(async () => {
+    stopCamera();
+    setCameraError(false);
+    if (!navigator.mediaDevices?.getUserMedia) {
+      setCameraError(true);
+      return;
+    }
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({
+        video: { facingMode: 'user', width: { ideal: 640 }, height: { ideal: 480 } },
+        audio: false
+      });
+      streamRef.current = stream;
+      if (videoRef.current) {
+        videoRef.current.srcObject = stream;
+        await videoRef.current.play().catch(() => {});
+      }
+    } catch {
+      setCameraError(true);
+    }
+  }, [stopCamera]);
+
+  // Start/stop camera automatically with Out-of-Range modal
+  useEffect(() => {
+    if (outOfRangeOpen && !photoDataUrl) {
+      void startCamera();
+    } else {
+      stopCamera();
+    }
+    return () => {
+      stopCamera();
+    };
+  }, [outOfRangeOpen, photoDataUrl, startCamera, stopCamera]);
 
   const loadSelf = useCallback(async () => {
     if (externalData !== undefined) return;
@@ -203,7 +267,27 @@ export function CheckInView({
   }, [selectedLocation, coords]);
 
   const isOutsideRadius = distancePreview ? !distancePreview.withinRadius : false;
-  const requiresPhotoNow = Boolean(isOutsideRadius || selectedLocation?.requirePhoto);
+  const requiresModalForCheckIn = Boolean(isOutsideRadius || selectedLocation?.requirePhoto);
+
+  function captureFromCamera() {
+    const video = videoRef.current;
+    if (!video || video.videoWidth === 0 || video.videoHeight === 0) {
+      toast.error(t('attendance.cameraStartError'));
+      return;
+    }
+    const maxSide = 512;
+    const scale = Math.min(1, maxSide / Math.max(video.videoWidth, video.videoHeight));
+    const width = Math.max(1, Math.round(video.videoWidth * scale));
+    const height = Math.max(1, Math.round(video.videoHeight * scale));
+    const canvas = document.createElement('canvas');
+    canvas.width = width;
+    canvas.height = height;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+    ctx.drawImage(video, 0, 0, width, height);
+    setPhotoDataUrl(canvas.toDataURL('image/jpeg', 0.82));
+    stopCamera();
+  }
 
   async function handlePhotoChange(e: ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0];
@@ -211,6 +295,7 @@ export function CheckInView({
     try {
       const dataUrl = await resizePhotoToDataUrl(file);
       setPhotoDataUrl(dataUrl);
+      stopCamera();
     } catch {
       toast.error(t('employees.photoError'));
     } finally {
@@ -218,7 +303,7 @@ export function CheckInView({
     }
   }
 
-  async function handleCheck(action: 'in' | 'out') {
+  async function submitCheckAction(action: 'in' | 'out') {
     if (!selectedLocation) return;
     if (action === 'in' && !coords) {
       toast.error(t('attendance.gpsRequiredError'));
@@ -247,6 +332,8 @@ export function CheckInView({
       setQrInput('');
       setReasonInput('');
       setPhotoDataUrl('');
+      setOutOfRangeOpen(false);
+      stopCamera();
       if (onDataUpdated) await onDataUpdated();
       else await loadSelf();
     } catch (err) {
@@ -254,6 +341,20 @@ export function CheckInView({
     } finally {
       setSubmitting(false);
     }
+  }
+
+  function handleCheckInClick() {
+    if (!selectedLocation || !coords) {
+      toast.error(t('attendance.gpsRequiredError'));
+      return;
+    }
+    if (requiresModalForCheckIn) {
+      setReasonInput('');
+      setPhotoDataUrl('');
+      setOutOfRangeOpen(true);
+      return;
+    }
+    void submitCheckAction('in');
   }
 
   if (loading && !data) {
@@ -306,10 +407,25 @@ export function CheckInView({
         </CardHeader>
 
         <CardContent className="space-y-4">
-          {/* Distance, Check-In Window, and Check-Out Time */}
+          {/* Distance (with Detail modal button), Check-In Window, and Check-Out Time */}
           <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
             <div className="rounded-lg border bg-muted/30 px-3 py-2.5">
-              <div className="text-[11px] text-muted-foreground">{t('attendance.distanceLabel')}</div>
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-[11px] text-muted-foreground">
+                  {t('attendance.distanceLabel')}
+                </span>
+                {selectedLocation && coords && (
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    className="h-5 px-1.5 text-[11px] font-medium underline-offset-2 hover:underline"
+                    onClick={() => setDistanceModalOpen(true)}
+                  >
+                    {t('attendance.distanceDetailBtn')}
+                  </Button>
+                )}
+              </div>
               <div className="mt-1 flex flex-wrap items-center gap-1.5">
                 {distancePreview ? (
                   <>
@@ -444,76 +560,18 @@ export function CheckInView({
                       {t('attendance.wifiNotice')}
                     </p>
                   )}
-
-                  {(isOutsideRadius || requiresPhotoNow) && (
-                    <div className="space-y-3 rounded-lg border p-3">
-                      {isOutsideRadius && (
-                        <div className="space-y-1.5">
-                          <Label className="text-xs">
-                            {t('attendance.reasonLabel')} *
-                            <span className="ml-2 font-normal text-muted-foreground">
-                              {t('attendance.reasonRequiredNote')}
-                            </span>
-                          </Label>
-                          <Input
-                            value={reasonInput}
-                            onChange={(e) => setReasonInput(e.target.value)}
-                            placeholder={t('attendance.reasonPlaceholder')}
-                          />
-                        </div>
-                      )}
-                      <div className="space-y-1.5">
-                        <Label className="text-xs">
-                          {t('attendance.photoLabel')} *
-                          <span className="ml-2 font-normal text-muted-foreground">
-                            {t('attendance.photoRequiredNote')}
-                          </span>
-                        </Label>
-                        <div className="flex items-center gap-3">
-                          <input
-                            ref={fileInputRef}
-                            type="file"
-                            accept="image/jpeg,image/png,image/webp"
-                            capture="user"
-                            className="hidden"
-                            onChange={handlePhotoChange}
-                          />
-                          <Button
-                            type="button"
-                            variant="outline"
-                            size="sm"
-                            onClick={() => fileInputRef.current?.click()}
-                          >
-                            <Upload className="mr-1.5 size-3.5" />
-                            {t('attendance.photoUpload')}
-                          </Button>
-                          {photoDataUrl && (
-                            <img
-                              src={photoDataUrl}
-                              alt="Preview"
-                              className="size-10 rounded-md border object-cover"
-                            />
-                          )}
-                        </div>
-                      </div>
-                    </div>
-                  )}
                 </>
               )}
 
-              {/* Primary Check In / Out CTA inside the top card */}
+              {/* Primary Check In / Out CTA — no inline reason/photo */}
               {!isCheckedIn ? (
                 <Button
                   size="lg"
                   className="w-full"
                   disabled={!isOnline || submitting || !coords}
-                  onClick={() => void handleCheck('in')}
+                  onClick={handleCheckInClick}
                 >
-                  {requiresPhotoNow ? (
-                    <Camera className="mr-2 size-4" />
-                  ) : (
-                    <LogIn className="mr-2 size-4" />
-                  )}
+                  <LogIn className="mr-2 size-4" />
                   {t('attendance.clockInBtn')}
                 </Button>
               ) : (
@@ -522,7 +580,7 @@ export function CheckInView({
                   variant="default"
                   className="w-full"
                   disabled={!isOnline || submitting}
-                  onClick={() => void handleCheck('out')}
+                  onClick={() => void submitCheckAction('out')}
                 >
                   <LogOut className="mr-2 size-4" />
                   {t('attendance.clockOutBtn')}
@@ -532,6 +590,196 @@ export function CheckInView({
           )}
         </CardContent>
       </Card>
+
+      {/* Distance Detail Map Modal */}
+      <Dialog open={distanceModalOpen} onOpenChange={setDistanceModalOpen}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>{t('attendance.distanceDetailTitle')}</DialogTitle>
+            <DialogDescription>{t('attendance.distanceDetailDesc')}</DialogDescription>
+          </DialogHeader>
+          {selectedLocation && coords && (
+            <div className="space-y-3">
+              <LocationMap
+                latitude={selectedLocation.latitude}
+                longitude={selectedLocation.longitude}
+                radiusMeters={selectedLocation.radiusMeters}
+                userLocation={{ lat: coords.lat, lng: coords.lng }}
+                withinRadius={distancePreview?.withinRadius ?? true}
+                interactive={false}
+                className="h-60"
+              />
+              <div className="grid grid-cols-3 gap-2 text-center text-xs">
+                <div className="rounded-md border p-2">
+                  <div className="text-[10px] text-muted-foreground">
+                    {t('attendance.colLocation')}
+                  </div>
+                  <div className="mt-0.5 truncate font-medium">{selectedLocation.name}</div>
+                </div>
+                <div className="rounded-md border p-2">
+                  <div className="text-[10px] text-muted-foreground">
+                    {t('attendance.radiusMeters')}
+                  </div>
+                  <div className="mt-0.5 font-mono font-semibold">
+                    {selectedLocation.radiusMeters}m
+                  </div>
+                </div>
+                <div className="rounded-md border p-2">
+                  <div className="text-[10px] text-muted-foreground">
+                    {t('attendance.distanceLabel')}
+                  </div>
+                  <div className="mt-0.5 font-mono font-semibold">
+                    {distancePreview?.meters ?? 0}m
+                  </div>
+                </div>
+              </div>
+            </div>
+          )}
+        </DialogContent>
+      </Dialog>
+
+      {/* Out of Range Modal (Live Camera Selfie + Reason + Check In / Cancel) */}
+      <Dialog
+        open={outOfRangeOpen}
+        onOpenChange={(open) => {
+          if (!open) {
+            stopCamera();
+            setOutOfRangeOpen(false);
+          }
+        }}
+      >
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>{t('attendance.outOfRangeTitle')}</DialogTitle>
+            <DialogDescription>
+              {t('attendance.outOfRangeDesc', {
+                distance: distancePreview?.meters ?? 0,
+                location: selectedLocation?.name ?? '',
+                radius: selectedLocation?.radiusMeters ?? 0
+              })}
+            </DialogDescription>
+          </DialogHeader>
+
+          <div className="space-y-3">
+            {/* Live Camera / Captured Photo */}
+            <div className="space-y-2">
+              <Label className="text-xs">{t('attendance.photoLabel')} *</Label>
+              <div className="relative overflow-hidden rounded-lg border bg-muted/40 aspect-[4/3] flex items-center justify-center">
+                {photoDataUrl ? (
+                  <img
+                    src={photoDataUrl}
+                    alt="Selfie preview"
+                    className="h-full w-full object-cover"
+                  />
+                ) : cameraError ? (
+                  <div className="flex flex-col items-center gap-2 px-4 text-center text-xs text-muted-foreground">
+                    <Camera className="size-6 opacity-60" />
+                    <p>{t('attendance.cameraUnavailable')}</p>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      onClick={() => fileInputRef.current?.click()}
+                    >
+                      <Upload className="mr-1.5 size-3.5" />
+                      {t('attendance.photoUpload')}
+                    </Button>
+                  </div>
+                ) : (
+                  <video
+                    ref={videoRef}
+                    autoPlay
+                    playsInline
+                    muted
+                    className="h-full w-full object-cover -scale-x-100"
+                  />
+                )}
+              </div>
+
+              <input
+                ref={fileInputRef}
+                type="file"
+                accept="image/jpeg,image/png,image/webp"
+                capture="user"
+                className="hidden"
+                onChange={handlePhotoChange}
+              />
+
+              <div className="flex flex-wrap gap-2">
+                {photoDataUrl ? (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={() => setPhotoDataUrl('')}
+                  >
+                    <RotateCcw className="mr-1.5 size-3.5" />
+                    {t('attendance.cameraRetake')}
+                  </Button>
+                ) : (
+                  !cameraError && (
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      onClick={captureFromCamera}
+                    >
+                      <Camera className="mr-1.5 size-3.5" />
+                      {t('attendance.cameraCapture')}
+                    </Button>
+                  )
+                )}
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => fileInputRef.current?.click()}
+                >
+                  <Upload className="mr-1.5 size-3.5" />
+                  {t('attendance.photoUpload')}
+                </Button>
+              </div>
+            </div>
+
+            {isOutsideRadius && (
+              <div className="space-y-1.5">
+                <Label className="text-xs">{t('attendance.reasonLabel')} *</Label>
+                <Input
+                  value={reasonInput}
+                  onChange={(e) => setReasonInput(e.target.value)}
+                  placeholder={t('attendance.reasonPlaceholder')}
+                />
+              </div>
+            )}
+          </div>
+
+          <DialogFooter>
+            <Button
+              type="button"
+              variant="outline"
+              disabled={submitting}
+              onClick={() => {
+                stopCamera();
+                setOutOfRangeOpen(false);
+              }}
+            >
+              {t('common.cancel')}
+            </Button>
+            <Button
+              type="button"
+              disabled={
+                submitting ||
+                !photoDataUrl ||
+                (isOutsideRadius && reasonInput.trim().length < 3)
+              }
+              onClick={() => void submitCheckAction('in')}
+            >
+              <LogIn className="mr-1.5 size-4" />
+              {submitting ? t('common.saving') : t('attendance.clockInBtn')}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }
