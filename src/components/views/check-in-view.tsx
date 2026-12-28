@@ -111,7 +111,6 @@ export function CheckInView({
   const data = externalData !== undefined ? externalData : internalData;
 
   const [selectedLocationId, setSelectedLocationId] = useState('');
-  const [selectedShiftId, setSelectedShiftId] = useState('none');
   const [coords, setCoords] = useState<{ lat: number; lng: number } | null>(null);
   const [gpsState, setGpsState] = useState<'locating' | 'ready' | 'error'>('locating');
   const [qrInput, setQrInput] = useState('');
@@ -192,16 +191,17 @@ export function CheckInView({
     void loadSelf();
   }, [loadSelf]);
 
-  // Select default location and assigned shift once loaded
+  // Select employee's primary/default location once loaded
   useEffect(() => {
     const locs = data?.locations ?? [];
     if (locs.length > 0 && (!selectedLocationId || !locs.some((l) => l.id === selectedLocationId))) {
-      setSelectedLocationId(locs[0]!.id);
+      const preferred =
+        data?.defaultLocationId && locs.some((l) => l.id === data.defaultLocationId)
+          ? data.defaultLocationId
+          : locs[0]!.id;
+      setSelectedLocationId(preferred);
     }
-    if (data?.assignedShift?.id && selectedShiftId === 'none') {
-      setSelectedShiftId(data.assignedShift.id);
-    }
-  }, [data, selectedLocationId, selectedShiftId]);
+  }, [data, selectedLocationId]);
 
   // Auto-fetch user GPS immediately on mount and poll every 3 seconds
   useEffect(() => {
@@ -244,13 +244,11 @@ export function CheckInView({
     [data, selectedLocationId]
   );
 
-  const selectedShift = useMemo(() => {
-    const list = data?.shifts ?? [];
-    if (selectedShiftId !== 'none') {
-      return list.find((s) => s.id === selectedShiftId) ?? null;
-    }
-    return list[0] ?? null;
-  }, [data, selectedShiftId]);
+  // 1 employee = 1 assigned shift (no shift dropdown on check-in)
+  const selectedShift = useMemo(
+    () => data?.assignedShift ?? data?.shifts?.[0] ?? null,
+    [data]
+  );
 
   const distancePreview = useMemo(() => {
     if (!selectedLocation || !coords) return null;
@@ -315,7 +313,7 @@ export function CheckInView({
         branchLocationId: selectedLocation.id,
         latitude: coords ? coords.lat : selectedLocation.latitude,
         longitude: coords ? coords.lng : selectedLocation.longitude,
-        shiftId: action === 'in' && selectedShiftId !== 'none' ? selectedShiftId : undefined,
+        shiftId: action === 'in' && selectedShift ? selectedShift.id : undefined,
         qrToken: action === 'in' ? qrInput.trim() || undefined : undefined,
         reason: action === 'in' ? reasonInput.trim() || undefined : undefined,
         photoUrl: action === 'in' ? photoDataUrl || undefined : undefined
@@ -366,7 +364,6 @@ export function CheckInView({
   }
 
   const locations = data?.locations ?? [];
-  const shifts = data?.shifts ?? [];
   const todayAtt = data?.todayAttendance ?? null;
   const isCheckedIn = Boolean(todayAtt?.clockInAt);
   const isCompleted = Boolean(todayAtt?.clockInAt && todayAtt?.clockOutAt);
@@ -489,38 +486,21 @@ export function CheckInView({
             </div>
           ) : (
             <>
-              <div className="grid gap-3 sm:grid-cols-2">
-                <div className="space-y-1.5">
-                  <Label className="text-xs">{t('attendance.selectLocation')}</Label>
-                  <Select value={selectedLocationId} onValueChange={setSelectedLocationId}>
-                    <SelectTrigger className="w-full">
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                      {locations.map((loc) => (
-                        <SelectItem key={loc.id} value={loc.id}>
-                          {loc.name} ({loc.radiusMeters}m)
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                </div>
-                <div className="space-y-1.5">
-                  <Label className="text-xs">{t('attendance.selectShift')}</Label>
-                  <Select value={selectedShiftId} onValueChange={setSelectedShiftId}>
-                    <SelectTrigger className="w-full">
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="none">{t('attendance.noShift')}</SelectItem>
-                      {shifts.map((s) => (
-                        <SelectItem key={s.id} value={s.id}>
-                          {s.name}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                </div>
+              <div className="space-y-1.5">
+                <Label className="text-xs">{t('attendance.selectLocation')}</Label>
+                <Select value={selectedLocationId} onValueChange={setSelectedLocationId}>
+                  <SelectTrigger className="w-full">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {locations.map((loc) => (
+                      <SelectItem key={loc.id} value={loc.id}>
+                        {loc.name} ({loc.radiusMeters}m)
+                        {loc.isPrimary ? ` · ${t('attendance.primaryBadge')}` : ''}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
               </div>
 
               {isCheckedIn ? (

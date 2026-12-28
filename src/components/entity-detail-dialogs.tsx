@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Copy, GitBranch, KeyRound, Trash2 } from 'lucide-react';
+import { Copy, GitBranch, KeyRound, MapPin, Star, Trash2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Badge } from '@/components/ui/badge';
@@ -19,7 +19,14 @@ import {
   SelectTrigger,
   SelectValue
 } from '@/components/ui/select';
-import type { BranchItem, EmployeeItem, PermissionCatalogItem, RoleItem, ShiftItem } from '@/lib/api';
+import type {
+  AttendanceLocationItem,
+  BranchItem,
+  EmployeeItem,
+  PermissionCatalogItem,
+  RoleItem,
+  ShiftItem
+} from '@/lib/api';
 import { useI18n } from '@/lib/i18n';
 
 export function getInitials(name: string): string {
@@ -36,9 +43,20 @@ export function getInitials(name: string): string {
 interface EmployeeDetailDialogProps {
   employee: EmployeeItem | null;
   onClose: () => void;
+  branches?: BranchItem[];
+  allLocations?: AttendanceLocationItem[];
   shifts?: ShiftItem[];
-  canAssignShift?: boolean;
-  onAssignShift?: (employeeId: string, shiftId: string | null) => Promise<void>;
+  canEditAssignments?: boolean;
+  onUpdateAssignments?: (
+    employeeId: string,
+    payload: {
+      branchIds: string[];
+      primaryBranchId: string | null;
+      locationIds: string[];
+      primaryLocationId: string | null;
+      shiftId: string | null;
+    }
+  ) => Promise<void>;
   canDelete?: boolean;
   deleteDisabled?: boolean;
   onRequestDelete?: (employee: EmployeeItem) => void;
@@ -47,29 +65,97 @@ interface EmployeeDetailDialogProps {
 export function EmployeeDetailDialog({
   employee,
   onClose,
+  branches = [],
+  allLocations = [],
   shifts = [],
-  canAssignShift = false,
-  onAssignShift,
+  canEditAssignments = false,
+  onUpdateAssignments,
   canDelete = false,
   deleteDisabled = false,
   onRequestDelete
 }: EmployeeDetailDialogProps) {
   const { locale, t } = useI18n();
+  const [selectedBranchIds, setSelectedBranchIds] = useState<string[]>([]);
+  const [selectedLocationIds, setSelectedLocationIds] = useState<string[]>([]);
+  const [primaryLocationId, setPrimaryLocationId] = useState<string | null>(null);
   const [selectedShiftId, setSelectedShiftId] = useState<string>('none');
-  const [savingShift, setSavingShift] = useState(false);
+  const [savingAssignments, setSavingAssignments] = useState(false);
 
   useEffect(() => {
-    setSelectedShiftId(employee?.shiftId ?? 'none');
+    if (!employee) return;
+    setSelectedBranchIds(employee.branches.map((b) => b.branchId));
+    const locs = employee.locations ?? [];
+    setSelectedLocationIds(locs.map((l) => l.locationId));
+    const primary = locs.find((l) => l.isPrimary)?.locationId ?? locs[0]?.locationId ?? null;
+    setPrimaryLocationId(primary);
+    setSelectedShiftId(employee.shiftId ?? 'none');
   }, [employee]);
 
-  async function handleShiftChange(value: string) {
-    setSelectedShiftId(value);
-    if (!employee || !onAssignShift) return;
-    setSavingShift(true);
+  const filteredLocations = allLocations.filter((loc) =>
+    selectedBranchIds.includes(loc.branchId)
+  );
+
+  function toggleBranch(branchId: string) {
+    setSelectedBranchIds((prev) => {
+      const exists = prev.includes(branchId);
+      const next = exists ? prev.filter((id) => id !== branchId) : [...prev, branchId];
+      if (exists) {
+        const removedLocIds = new Set(
+          allLocations.filter((l) => l.branchId === branchId).map((l) => l.id)
+        );
+        setSelectedLocationIds((locPrev) => {
+          const locNext = locPrev.filter((id) => !removedLocIds.has(id));
+          if (primaryLocationId && removedLocIds.has(primaryLocationId)) {
+            setPrimaryLocationId(locNext[0] ?? null);
+          }
+          return locNext;
+        });
+      }
+      return next;
+    });
+  }
+
+  function toggleLocation(locationId: string) {
+    setSelectedLocationIds((prev) => {
+      const exists = prev.includes(locationId);
+      const next = exists ? prev.filter((id) => id !== locationId) : [...prev, locationId];
+      if (exists && primaryLocationId === locationId) {
+        setPrimaryLocationId(next[0] ?? null);
+      } else if (!exists && !primaryLocationId) {
+        setPrimaryLocationId(locationId);
+      }
+      return next;
+    });
+  }
+
+  async function handleSaveAssignments() {
+    if (!employee || !onUpdateAssignments) return;
+    setSavingAssignments(true);
     try {
-      await onAssignShift(employee.id, value === 'none' ? null : value);
+      const validLocationIds = selectedLocationIds.filter((id) =>
+        filteredLocations.some((l) => l.id === id)
+      );
+      const effectivePrimaryLoc =
+        primaryLocationId && validLocationIds.includes(primaryLocationId)
+          ? primaryLocationId
+          : (validLocationIds[0] ?? null);
+      const primaryLocObj = effectivePrimaryLoc
+        ? allLocations.find((l) => l.id === effectivePrimaryLoc)
+        : undefined;
+      const primaryBranchId =
+        primaryLocObj && selectedBranchIds.includes(primaryLocObj.branchId)
+          ? primaryLocObj.branchId
+          : (selectedBranchIds[0] ?? null);
+
+      await onUpdateAssignments(employee.id, {
+        branchIds: selectedBranchIds,
+        primaryBranchId,
+        locationIds: validLocationIds,
+        primaryLocationId: effectivePrimaryLoc,
+        shiftId: selectedShiftId === 'none' ? null : selectedShiftId
+      });
     } finally {
-      setSavingShift(false);
+      setSavingAssignments(false);
     }
   }
 
@@ -182,24 +268,124 @@ export function EmployeeDetailDialog({
                   </div>
                 </div>
 
-                <div className="rounded-md border border-border p-2.5 sm:col-span-2">
-                  <p className="text-[11px] text-muted-foreground">{t('nav.branches')}</p>
-                  <p className="mt-0.5 font-medium">
-                    {employee.branches.length > 0
-                      ? employee.branches
-                          .map((b) => `${b.branchName} (${b.branchCode})`)
-                          .join(', ')
-                      : t('common.none')}
+                <div className="rounded-md border border-border p-2.5 sm:col-span-2 space-y-2">
+                  <p className="text-[11px] text-muted-foreground">
+                    {t('attendance.branchesAssignLabel')}
                   </p>
+                  {canEditAssignments && onUpdateAssignments && branches.length > 0 ? (
+                    <div className="flex flex-wrap gap-1.5">
+                      {branches.map((b) => {
+                        const checked = selectedBranchIds.includes(b.id);
+                        return (
+                          <button
+                            key={b.id}
+                            type="button"
+                            onClick={() => toggleBranch(b.id)}
+                            className={`inline-flex items-center gap-1 rounded-md border px-2 py-1 text-[11px] font-medium transition-colors ${
+                              checked
+                                ? 'border-foreground bg-foreground text-background'
+                                : 'border-border bg-background text-muted-foreground hover:bg-muted hover:text-foreground'
+                            }`}
+                          >
+                            <GitBranch className="size-3" />
+                            <span>
+                              {b.name} ({b.code})
+                            </span>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  ) : (
+                    <p className="font-medium">
+                      {employee.branches.length > 0
+                        ? employee.branches
+                            .map((b) => `${b.branchName} (${b.branchCode})`)
+                            .join(', ')
+                        : t('common.none')}
+                    </p>
+                  )}
+                </div>
+
+                <div className="rounded-md border border-border p-2.5 sm:col-span-2 space-y-2">
+                  <p className="text-[11px] text-muted-foreground">
+                    {t('attendance.locationsAssignLabel')}
+                  </p>
+                  {canEditAssignments && onUpdateAssignments ? (
+                    selectedBranchIds.length === 0 || filteredLocations.length === 0 ? (
+                      <p className="text-[11px] text-muted-foreground">
+                        {t('attendance.locationsEmptyForBranch')}
+                      </p>
+                    ) : (
+                      <div className="space-y-1.5">
+                        {filteredLocations.map((loc) => {
+                          const checked = selectedLocationIds.includes(loc.id);
+                          const isPrimary = checked && primaryLocationId === loc.id;
+                          return (
+                            <div
+                              key={loc.id}
+                              className={`flex items-center justify-between gap-2 rounded-md border px-2.5 py-1.5 transition-colors ${
+                                checked ? 'border-foreground/40 bg-muted/40' : 'border-border'
+                              }`}
+                            >
+                              <label className="flex min-w-0 flex-1 cursor-pointer items-center gap-2">
+                                <input
+                                  type="checkbox"
+                                  checked={checked}
+                                  onChange={() => toggleLocation(loc.id)}
+                                  className="size-3.5 accent-foreground"
+                                />
+                                <MapPin className="size-3 shrink-0 text-muted-foreground" />
+                                <span className="truncate font-medium">
+                                  {loc.name}
+                                </span>
+                                <span className="shrink-0 text-[10px] text-muted-foreground">
+                                  {loc.branchCode}
+                                </span>
+                              </label>
+                              {checked && (
+                                <Button
+                                  type="button"
+                                  variant={isPrimary ? 'default' : 'outline'}
+                                  size="sm"
+                                  className="h-6 gap-1 px-2 text-[10px] shrink-0"
+                                  onClick={() => setPrimaryLocationId(loc.id)}
+                                >
+                                  <Star className={`size-2.5 ${isPrimary ? 'fill-current' : ''}`} />
+                                  {isPrimary
+                                    ? t('attendance.primaryBadge')
+                                    : t('attendance.setPrimary')}
+                                </Button>
+                              )}
+                            </div>
+                          );
+                        })}
+                      </div>
+                    )
+                  ) : (employee.locations?.length ?? 0) > 0 ? (
+                    <div className="flex flex-wrap gap-1.5">
+                      {(employee.locations ?? []).map((l) => (
+                        <Badge
+                          key={l.locationId}
+                          variant={l.isPrimary ? 'default' : 'secondary'}
+                          className="text-[11px]"
+                        >
+                          {l.locationName}
+                          {l.isPrimary ? ` · ${t('attendance.primaryBadge')}` : ''}
+                        </Badge>
+                      ))}
+                    </div>
+                  ) : (
+                    <p className="font-medium">{t('common.none')}</p>
+                  )}
                 </div>
 
                 <div className="rounded-md border border-border p-2.5 sm:col-span-2 space-y-1.5">
                   <p className="text-[11px] text-muted-foreground">{t('attendance.assignedShift')}</p>
-                  {canAssignShift && onAssignShift && shifts.length > 0 ? (
+                  {canEditAssignments && onUpdateAssignments && shifts.length > 0 ? (
                     <Select
                       value={selectedShiftId}
-                      disabled={savingShift}
-                      onValueChange={(v) => void handleShiftChange(v)}
+                      disabled={savingAssignments}
+                      onValueChange={setSelectedShiftId}
                     >
                       <SelectTrigger size="sm" className="w-full text-xs">
                         <SelectValue />
@@ -235,16 +421,34 @@ export function EmployeeDetailDialog({
                   variant="outline"
                   size="sm"
                   className="border-destructive/30 text-destructive hover:bg-destructive/10 hover:text-destructive"
-                  disabled={deleteDisabled}
+                  disabled={deleteDisabled || savingAssignments}
                   onClick={() => onRequestDelete(employee)}
                 >
                   <Trash2 className="mr-1.5 size-3.5" />
                   {t('employees.deleteConfirm')}
                 </Button>
               )}
-              <Button type="button" size="sm" onClick={onClose}>
-                {t('common.done')}
-              </Button>
+              <div className="flex items-center gap-2">
+                {canEditAssignments && onUpdateAssignments && (
+                  <Button
+                    type="button"
+                    size="sm"
+                    disabled={savingAssignments}
+                    onClick={() => void handleSaveAssignments()}
+                  >
+                    {savingAssignments ? t('common.saving') : t('attendance.saveAssignmentsBtn')}
+                  </Button>
+                )}
+                <Button
+                  type="button"
+                  variant={canEditAssignments && onUpdateAssignments ? 'outline' : 'default'}
+                  size="sm"
+                  disabled={savingAssignments}
+                  onClick={onClose}
+                >
+                  {t('common.done')}
+                </Button>
+              </div>
             </DialogFooter>
           </>
         )}

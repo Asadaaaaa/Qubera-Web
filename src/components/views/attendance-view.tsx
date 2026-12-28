@@ -746,7 +746,7 @@ export function AttendanceView({
     );
   }
 
-  const locations = data?.locations ?? [];
+  const locations = data?.allLocations ?? data?.locations ?? [];
   const shifts = data?.shifts ?? [];
   const records = data?.records ?? [];
   const approvals = data?.approvals ?? [];

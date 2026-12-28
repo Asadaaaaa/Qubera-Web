@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type ChangeEvent, type FormEvent } from 'react';
-import { Copy, Eye, Trash2, Upload, UserPlus, Users } from 'lucide-react';
+import { Copy, Eye, MapPin, Star, Trash2, Upload, UserPlus, Users } from 'lucide-react';
 import { toast } from 'sonner';
 import { EmployeeDetailDialog, getInitials } from '@/components/entity-detail-dialogs';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
@@ -32,10 +32,11 @@ import {
   SelectValue
 } from '@/components/ui/select';
 import {
-  apiAssignEmployeeShift,
   apiCreateEmployee,
   apiDeleteEmployee,
   apiFetchAttendanceOverview,
+  apiUpdateEmployeeAssignments,
+  type AttendanceLocationItem,
   type EmployeeItem,
   type ShiftItem,
   type TenantOverviewData
@@ -105,15 +106,26 @@ export function EmployeesView({
   const [photoUrl, setPhotoUrl] = useState<string | null>(null);
   const [roleSlug, setRoleSlug] = useState('employee');
   const [branchId, setBranchId] = useState<string>('none');
+  const [locationIds, setLocationIds] = useState<string[]>([]);
+  const [primaryLocationId, setPrimaryLocationId] = useState<string | null>(null);
   const [shiftId, setShiftId] = useState<string>('none');
   const [shifts, setShifts] = useState<ShiftItem[]>([]);
+  const [allLocations, setAllLocations] = useState<AttendanceLocationItem[]>([]);
   const [submitting, setSubmitting] = useState(false);
 
   useEffect(() => {
     void apiFetchAttendanceOverview(token, companyId)
-      .then((res) => setShifts(res.shifts ?? []))
+      .then((res) => {
+        setShifts(res.shifts ?? []);
+        setAllLocations(res.allLocations ?? res.locations ?? []);
+      })
       .catch(() => {});
   }, [token, companyId]);
+
+  const branchLocations = useMemo(
+    () => (branchId === 'none' ? [] : allLocations.filter((l) => l.branchId === branchId)),
+    [allLocations, branchId]
+  );
   const [createdInfo, setCreatedInfo] = useState<{
     name: string;
     username: string;
@@ -280,6 +292,8 @@ export function EmployeesView({
     setPhotoUrl(null);
     setRoleSlug('employee');
     setBranchId('none');
+    setLocationIds([]);
+    setPrimaryLocationId(null);
     setShiftId('none');
     setCreatedInfo(null);
     if (fileInputRef.current) fileInputRef.current.value = '';
@@ -310,7 +324,12 @@ export function EmployeesView({
         password: password || undefined,
         roleSlug,
         branchId: branchId === 'none' ? undefined : branchId,
-        shiftId: shiftId === 'none' ? undefined : shiftId
+        shiftId: shiftId === 'none' ? undefined : shiftId,
+        locationIds: locationIds.length > 0 ? locationIds : undefined,
+        primaryLocationId:
+          primaryLocationId && locationIds.includes(primaryLocationId)
+            ? primaryLocationId
+            : (locationIds[0] ?? null)
       });
       setCreatedInfo({
         name: created.name,
@@ -555,7 +574,14 @@ export function EmployeesView({
                     </div>
                     <div className="grid gap-1">
                       <Label className="text-xs">{t('employees.branchAssignLabel')}</Label>
-                      <Select value={branchId} onValueChange={setBranchId}>
+                      <Select
+                        value={branchId}
+                        onValueChange={(val) => {
+                          setBranchId(val);
+                          setLocationIds([]);
+                          setPrimaryLocationId(null);
+                        }}
+                      >
                         <SelectTrigger size="sm" className="w-full text-xs">
                           <SelectValue />
                         </SelectTrigger>
@@ -572,6 +598,73 @@ export function EmployeesView({
                       </Select>
                     </div>
                   </div>
+
+                  {/* Optional Attendance Locations filtered by Branch */}
+                  {branchId !== 'none' && (
+                    <div className="grid gap-1">
+                      <Label className="text-xs">{t('attendance.locationsAssignLabel')}</Label>
+                      {branchLocations.length === 0 ? (
+                        <p className="rounded-md border border-dashed border-border px-2.5 py-2 text-[11px] text-muted-foreground">
+                          {t('attendance.locationsEmptyForBranch')}
+                        </p>
+                      ) : (
+                        <div className="max-h-32 space-y-1 overflow-y-auto rounded-md border border-border p-1.5">
+                          {branchLocations.map((loc) => {
+                            const checked = locationIds.includes(loc.id);
+                            const isPrimary = checked && primaryLocationId === loc.id;
+                            return (
+                              <div
+                                key={loc.id}
+                                className={`flex items-center justify-between gap-2 rounded px-2 py-1 text-xs ${
+                                  checked ? 'bg-muted/50' : ''
+                                }`}
+                              >
+                                <label className="flex min-w-0 flex-1 cursor-pointer items-center gap-2">
+                                  <input
+                                    type="checkbox"
+                                    checked={checked}
+                                    onChange={() => {
+                                      setLocationIds((prev) => {
+                                        const exists = prev.includes(loc.id);
+                                        const next = exists
+                                          ? prev.filter((id) => id !== loc.id)
+                                          : [...prev, loc.id];
+                                        if (exists && primaryLocationId === loc.id) {
+                                          setPrimaryLocationId(next[0] ?? null);
+                                        } else if (!exists && !primaryLocationId) {
+                                          setPrimaryLocationId(loc.id);
+                                        }
+                                        return next;
+                                      });
+                                    }}
+                                    className="size-3.5 accent-foreground"
+                                  />
+                                  <MapPin className="size-3 shrink-0 text-muted-foreground" />
+                                  <span className="truncate font-medium">{loc.name}</span>
+                                </label>
+                                {checked && (
+                                  <Button
+                                    type="button"
+                                    variant={isPrimary ? 'default' : 'outline'}
+                                    size="sm"
+                                    className="h-5 gap-1 px-1.5 text-[10px] shrink-0"
+                                    onClick={() => setPrimaryLocationId(loc.id)}
+                                  >
+                                    <Star
+                                      className={`size-2.5 ${isPrimary ? 'fill-current' : ''}`}
+                                    />
+                                    {isPrimary
+                                      ? t('attendance.primaryBadge')
+                                      : t('attendance.setPrimary')}
+                                  </Button>
+                                )}
+                              </div>
+                            );
+                          })}
+                        </div>
+                      )}
+                    </div>
+                  )}
 
                   {/* Optional Shift */}
                   {shifts.length > 0 && (
@@ -709,26 +802,51 @@ export function EmployeesView({
       <EmployeeDetailDialog
         employee={detailEmployee}
         onClose={() => setDetailEmployee(null)}
+        branches={overview.branches}
+        allLocations={allLocations}
         shifts={shifts}
-        canAssignShift={isOnline}
-        onAssignShift={async (empId, nextShiftId) => {
+        canEditAssignments={isOnline}
+        onUpdateAssignments={async (empId, payload) => {
           try {
-            await apiAssignEmployeeShift(token, companyId, empId, nextShiftId);
-            toast.success(t('attendance.shiftSavedToast'));
+            await apiUpdateEmployeeAssignments(token, companyId, empId, payload);
+            toast.success(t('attendance.assignmentsSavedToast'));
             await onRefresh();
-            const matched = nextShiftId ? shifts.find((s) => s.id === nextShiftId) : null;
+            const nextBranches = overview.branches
+              .filter((b) => payload.branchIds.includes(b.id))
+              .map((b) => ({
+                branchId: b.id,
+                branchName: b.name,
+                branchCode: b.code,
+                isPrimary: b.id === payload.primaryBranchId
+              }));
+            const nextLocations = allLocations
+              .filter((l) => payload.locationIds.includes(l.id))
+              .map((l) => ({
+                locationId: l.id,
+                locationName: l.name,
+                branchId: l.branchId,
+                branchName: l.branchName,
+                radiusMeters: l.radiusMeters,
+                isPrimary: l.id === payload.primaryLocationId
+              }))
+              .sort((a, b) => Number(b.isPrimary) - Number(a.isPrimary));
+            const matchedShift = payload.shiftId
+              ? shifts.find((s) => s.id === payload.shiftId)
+              : null;
             setDetailEmployee((prev) =>
               prev && prev.id === empId
                 ? {
                     ...prev,
-                    shiftId: nextShiftId,
-                    shiftName: matched?.name ?? null,
-                    shiftCode: matched?.code ?? null
+                    branches: nextBranches,
+                    locations: nextLocations,
+                    shiftId: payload.shiftId,
+                    shiftName: matchedShift?.name ?? null,
+                    shiftCode: matchedShift?.code ?? null
                   }
                 : prev
             );
           } catch (err) {
-            toast.error(err instanceof Error ? err.message : 'Failed to assign shift');
+            toast.error(err instanceof Error ? err.message : t('attendance.assignmentsSaveError'));
           }
         }}
         canDelete

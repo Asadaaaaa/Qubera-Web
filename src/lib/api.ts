@@ -95,6 +95,14 @@ export interface EmployeeItem {
     branchCode: string;
     isPrimary: boolean;
   }>;
+  locations: Array<{
+    locationId: string;
+    locationName: string;
+    branchId: string;
+    branchName: string;
+    radiusMeters: number;
+    isPrimary: boolean;
+  }>;
 }
 
 export interface InvitationItem {
@@ -384,6 +392,8 @@ export async function apiCreateEmployee(
     roleSlug: string;
     branchId?: string;
     shiftId?: string | null;
+    locationIds?: string[];
+    primaryLocationId?: string | null;
   }
 ): Promise<{
   id: string;
@@ -423,6 +433,32 @@ export async function apiAssignEmployeeShift(
   const json = await res.json();
   if (!res.ok) {
     throw new Error(json?.message ?? 'Failed to assign shift');
+  }
+}
+
+export async function apiUpdateEmployeeAssignments(
+  token: string,
+  companyId: string,
+  employeeId: string,
+  payload: {
+    branchIds?: string[];
+    primaryBranchId?: string | null;
+    locationIds: string[];
+    primaryLocationId?: string | null;
+    shiftId?: string | null;
+  }
+): Promise<void> {
+  const res = await fetch(
+    `${API_BASE_URL}/employees/${encodeURIComponent(employeeId)}/assignments`,
+    {
+      method: 'PATCH',
+      headers: tenantHeaders(token, companyId, true),
+      body: JSON.stringify(payload)
+    }
+  );
+  const json = await res.json();
+  if (!res.ok) {
+    throw new Error(json?.message ?? 'Failed to update employee assignments');
   }
 }
 
@@ -522,6 +558,7 @@ export interface AttendanceLocationItem {
   requireQr: boolean;
   requireWifi: boolean;
   isActive: boolean;
+  isPrimary?: boolean;
   createdAt: string;
   ips: LocationIpItem[];
 }
@@ -629,8 +666,10 @@ export interface AttendanceOverviewData {
   today: string;
   scope?: 'company' | 'self';
   assignedShift?: ShiftItem | null;
+  defaultLocationId?: string | null;
   todayAttendance: TodayAttendanceSummary | null;
   locations: AttendanceLocationItem[];
+  allLocations?: AttendanceLocationItem[];
   shifts: ShiftItem[];
   records: AttendanceRecordItem[];
   approvals: AttendanceApprovalItem[];
