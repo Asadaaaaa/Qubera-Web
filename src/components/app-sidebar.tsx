@@ -101,6 +101,7 @@ interface NavGroupConfig {
     labelKey: TranslationKey;
     icon: typeof LayoutDashboard;
     badge?: string;
+    badgeKey?: TranslationKey;
     requiredPermission?: string;
   }>;
 }
@@ -113,7 +114,7 @@ const navGroups: NavGroupConfig[] = [
     defaultOpen: true,
     items: [
       { id: 'personal-overview', labelKey: 'nav.overview', icon: LayoutDashboard },
-      { id: 'personal-attendance', labelKey: 'nav.attendance', icon: CalendarClock, badge: 'v1.0.1' }
+      { id: 'personal-attendance', labelKey: 'nav.attendance', icon: CalendarClock }
     ]
   },
   {
@@ -135,7 +136,7 @@ const navGroups: NavGroupConfig[] = [
     items: [
       { id: 'hr-monitor', labelKey: 'nav.hrMonitor', icon: Activity, requiredPermission: 'attendance:approve' },
       { id: 'hr-attendance-settings', labelKey: 'nav.hrAttendanceSettings', icon: SlidersHorizontal, requiredPermission: 'branches:manage' },
-      { id: 'payroll', labelKey: 'nav.payroll', icon: Wallet, badge: 'v1.0.2', requiredPermission: 'employees:read' }
+      { id: 'payroll', labelKey: 'nav.payroll', icon: Wallet, badgeKey: 'common.comingSoon', requiredPermission: 'employees:read' }
     ]
   }
 ];
@@ -271,9 +272,9 @@ export function AppSidebar({
                                 className="w-full cursor-pointer justify-between"
                               >
                                 <span className="truncate">{t(item.labelKey)}</span>
-                                {item.badge && (
-                                  <span className="ml-auto text-[10px] font-mono text-muted-foreground">
-                                    {item.badge}
+                                {(item.badgeKey || item.badge) && (
+                                  <span className="ml-auto shrink-0 rounded border border-border bg-muted px-1.5 py-0.5 text-[9px] font-medium leading-none text-muted-foreground">
+                                    {item.badgeKey ? t(item.badgeKey) : item.badge}
                                   </span>
                                 )}
                               </button>

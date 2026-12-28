@@ -18,6 +18,7 @@ const en = {
   'common.live': 'Live',
   'common.optional': 'optional',
   'common.none': 'Not assigned',
+  'common.comingSoon': 'Coming Soon',
   'common.toggleTheme': 'Toggle theme',
   'common.lightMode': 'Light mode',
   'common.darkMode': 'Dark mode',
@@ -433,7 +434,7 @@ const en = {
   'billing.midtrans3': '3. Backend verifies signature_key, gross amount, and settlement / capture (accept).',
 
   'roadmap.p1Badge': 'v1.0.1 Roadmap',
-  'roadmap.p2Badge': 'v1.0.2 Roadmap',
+  'roadmap.p2Badge': 'Coming Soon',
   'roadmap.p0Badge': 'Active (v1.0)',
   'roadmap.attendanceTitle': 'Multi-Point Attendance Module',
   'roadmap.attendanceDesc': 'One branch can configure multiple GPS radius points, mandatory photo toggles, dynamic QR, WiFi IP whitelist, and out-of-office approvals.',
@@ -724,6 +725,7 @@ const id: Record<TranslationKey, string> = {
   'common.live': 'Live',
   'common.optional': 'opsional',
   'common.none': 'Belum ditentukan',
+  'common.comingSoon': 'Segera Hadir',
   'common.toggleTheme': 'Ganti tema',
   'common.lightMode': 'Mode terang',
   'common.darkMode': 'Mode gelap',
@@ -1139,7 +1141,7 @@ const id: Record<TranslationKey, string> = {
   'billing.midtrans3': '3. Backend memverifikasi signature_key, nominal, dan status settlement / capture (accept).',
 
   'roadmap.p1Badge': 'Roadmap v1.0.1',
-  'roadmap.p2Badge': 'Roadmap v1.0.2',
+  'roadmap.p2Badge': 'Segera Hadir',
   'roadmap.p0Badge': 'Aktif (v1.0)',
   'roadmap.attendanceTitle': 'Modul Kehadiran Multi-Titik',
   'roadmap.attendanceDesc': 'Satu cabang dapat memiliki banyak titik absen dengan radius GPS, foto selfie, verifikasi opsional QR & WiFi IP, serta alur approval luar kantor.',
