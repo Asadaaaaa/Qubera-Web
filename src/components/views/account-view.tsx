@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import {
   BadgeCheck,
   CheckCircle2,
@@ -21,7 +21,13 @@ import {
   DataTableColumnHeader,
   type DataTableColumnDef
 } from '@/components/ui/data-table';
-import { formatIdr, type SessionData, type TenantOverviewData } from '@/lib/api';
+import {
+  apiFetchCompanyInvoices,
+  formatIdr,
+  type CompanyInvoiceItem,
+  type SessionData,
+  type TenantOverviewData
+} from '@/lib/api';
 import { useI18n, type TranslationKey } from '@/lib/i18n';
 
 export type AccountTab = 'account' | 'subscription' | 'preferences' | 'security';
@@ -41,7 +47,6 @@ interface InvoiceRow {
   status: string;
 }
 
-const EMPTY_INVOICES: InvoiceRow[] = [];
 const invoiceCol = createDataTableColumnHelper<InvoiceRow>();
 
 const accountNavItems: Array<{
@@ -64,6 +69,27 @@ export function AccountView({
   const { theme, toggleTheme } = useTheme();
   const { locale, setLocale, t } = useI18n();
   const [activeTab, setActiveTab] = useState<AccountTab>(initialTab);
+  const [rawInvoices, setRawInvoices] = useState<CompanyInvoiceItem[]>([]);
+
+  useEffect(() => {
+    if (activeTab !== 'subscription' || !session.token || !overview.company.id) return;
+    void apiFetchCompanyInvoices(session.token, overview.company.id)
+      .then((list) => setRawInvoices(list))
+      .catch(() => setRawInvoices([]));
+  }, [activeTab, session.token, overview.company.id]);
+
+  const invoiceRows = useMemo<InvoiceRow[]>(
+    () =>
+      rawInvoices.map((inv) => ({
+        id: inv.id,
+        invoiceNumber: inv.invoiceNumber,
+        period: `${inv.periodStart} → ${inv.periodEnd}`,
+        seats: inv.seats ?? 0,
+        total: inv.amountIdr,
+        status: inv.status
+      })),
+    [rawInvoices]
+  );
 
   const invoiceColumns = useMemo<Array<DataTableColumnDef<InvoiceRow>>>(
     () => [
@@ -117,8 +143,29 @@ export function AccountView({
   );
 
   const activeSeats = overview.employees.filter((e) => e.countsForBilling).length;
-  const billedSeats = Math.max(5, activeSeats);
-  const monthlyTotal = billedSeats * 15000;
+  const sub = overview.subscription;
+  const planType = sub?.planType ?? overview.company.planType ?? 'per_seat';
+  const unitPrice = sub?.priceIdr ?? overview.company.priceIdr ?? 15000;
+  const minSeats = sub?.minSeats ?? overview.company.minSeats ?? 5;
+  const billedSeats = planType === 'per_seat' ? Math.max(minSeats, activeSeats) : activeSeats;
+  const monthlyTotal =
+    planType === 'monthly'
+      ? unitPrice
+      : planType === 'yearly'
+        ? Math.round(unitPrice / 12)
+        : billedSeats * unitPrice;
+  const effectiveStatus = sub?.status ?? overview.company.effectiveStatus ?? overview.company.subscriptionStatus;
+  const activeUntil =
+    effectiveStatus === 'trial'
+      ? (sub?.trialEndsAt ?? overview.company.trialEndsAt)
+      : (sub?.currentPeriodEnd ?? overview.company.currentPeriodEnd ?? null);
+  const formattedUntil = activeUntil
+    ? new Date(activeUntil).toLocaleDateString(locale === 'id' ? 'id-ID' : 'en-US', {
+        day: '2-digit',
+        month: 'short',
+        year: 'numeric'
+      })
+    : t('sub.unlimited');
 
   return (
     <div className="flex w-full min-w-0 flex-col gap-5 p-4 lg:p-6">
@@ -244,20 +291,37 @@ export function AccountView({
                       {t('billing.title')}
                     </CardTitle>
                     <Badge variant="secondary" className="uppercase text-[10px]">
-                      {overview.company.subscriptionStatus}
+                      {effectiveStatus}
                     </Badge>
                   </div>
                   <CardDescription>{t('billing.desc')}</CardDescription>
                 </CardHeader>
                 <CardContent className="space-y-4">
-                  <div className="grid sm:grid-cols-3 gap-3">
+                  <div className="grid sm:grid-cols-4 gap-3">
+                    <div className="rounded-lg border border-border p-3.5">
+                      <p className="text-xs text-muted-foreground">{t('sub.currentPlanLabel')}</p>
+                      <p className="text-sm font-semibold mt-1.5">{t(`sub.plan_${planType}`)}</p>
+                      <p className="text-[11px] text-muted-foreground mt-0.5 tabular-nums">
+                        {formatIdr(unitPrice)}{' '}
+                        {planType === 'yearly'
+                          ? t('sub.perYearUnit')
+                          : planType === 'monthly'
+                            ? t('sub.perMonthUnit')
+                            : t('sub.perSeatUnit')}
+                      </p>
+                    </div>
                     <div className="rounded-lg border border-border p-3.5">
                       <p className="text-xs text-muted-foreground">{t('billing.billableStaff')}</p>
                       <p className="text-2xl font-semibold tabular-nums mt-1">{activeSeats}</p>
+                      {planType === 'per_seat' && (
+                        <p className="text-[11px] text-muted-foreground mt-0.5">
+                          {t('sub.minSeatsHint', { count: minSeats })}
+                        </p>
+                      )}
                     </div>
                     <div className="rounded-lg border border-border p-3.5">
-                      <p className="text-xs text-muted-foreground">{t('billing.billedSeats')}</p>
-                      <p className="text-2xl font-semibold tabular-nums mt-1">{billedSeats}</p>
+                      <p className="text-xs text-muted-foreground">{t('sub.periodEndLabel')}</p>
+                      <p className="text-sm font-semibold mt-1.5">{formattedUntil}</p>
                     </div>
                     <div className="rounded-lg border border-border p-3.5">
                       <p className="text-xs text-muted-foreground">{t('billing.estTotal')}</p>
@@ -266,41 +330,30 @@ export function AccountView({
                       </p>
                     </div>
                   </div>
-                  <div className="rounded-lg bg-muted/50 border border-border p-3.5 text-xs text-muted-foreground space-y-1">
-                    <p className="font-medium text-foreground">{t('billing.midtransTitle')}</p>
-                    <p>{t('billing.midtrans1')}</p>
-                    <p>{t('billing.midtrans2')}</p>
-                    <p>{t('billing.midtrans3')}</p>
-                  </div>
                 </CardContent>
               </Card>
 
               <Card>
                 <CardHeader>
-                  <div className="flex items-center justify-between gap-2">
-                    <CardTitle className="text-sm flex items-center gap-2">
-                      <FileText className="size-4" />
-                      {t('account.invoicesTitle')}
-                    </CardTitle>
-                    <Badge variant="outline" className="text-[10px]">
-                      {t('roadmap.p1Badge')}
-                    </Badge>
-                  </div>
+                  <CardTitle className="text-sm flex items-center gap-2">
+                    <FileText className="size-4" />
+                    {t('account.invoicesTitle')}
+                  </CardTitle>
                   <CardDescription>{t('account.invoicesDesc')}</CardDescription>
                 </CardHeader>
                 <CardContent>
                   <DataTable
                     columns={invoiceColumns}
-                    data={EMPTY_INVOICES}
+                    data={invoiceRows}
                     getRowId={(row) => row.id}
                     filters={[
                       {
                         id: 'status',
                         label: t('account.invoicesColStatus'),
                         options: [
-                          { value: 'paid', label: 'Paid' },
-                          { value: 'pending', label: 'Pending' },
-                          { value: 'overdue', label: 'Overdue' }
+                          { value: 'paid', label: t('admin.invoiceStatus_paid') },
+                          { value: 'unpaid', label: t('admin.invoiceStatus_unpaid') },
+                          { value: 'void', label: t('admin.invoiceStatus_void') }
                         ]
                       }
                     ]}

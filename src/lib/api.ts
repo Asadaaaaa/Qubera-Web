@@ -131,14 +131,50 @@ export interface PermissionCatalogItem {
   description: string;
 }
 
+export interface SubscriptionSummary {
+  status: 'trial' | 'active' | 'expired' | 'archived';
+  rawStatus: string;
+  planType: 'per_seat' | 'monthly' | 'yearly';
+  priceIdr: number;
+  minSeats: number;
+  trialEndsAt: string | null;
+  currentPeriodEnd: string | null;
+  archivedAt: string | null;
+  isReadOnly: boolean;
+  isArchived: boolean;
+}
+
+export interface CompanyInvoiceItem {
+  id: string;
+  invoiceNumber: string;
+  periodStart: string;
+  periodEnd: string;
+  planType: string;
+  seats: number | null;
+  unitPriceIdr: number;
+  amountIdr: number;
+  status: 'unpaid' | 'paid' | 'void';
+  issuedAt: string;
+  dueAt: string;
+  paidAt: string | null;
+  notes: string | null;
+}
+
 export interface TenantOverviewData {
   company: {
     id: string;
     name: string;
     slug: string;
     subscriptionStatus: string;
+    effectiveStatus?: 'trial' | 'active' | 'expired' | 'archived';
+    planType?: 'per_seat' | 'monthly' | 'yearly';
+    priceIdr?: number;
+    minSeats?: number;
     trialEndsAt: string | null;
+    currentPeriodEnd?: string | null;
+    archivedAt?: string | null;
   };
+  subscription?: SubscriptionSummary;
   rolesList: string[];
   permissions: string[];
   branches: BranchItem[];
@@ -335,6 +371,7 @@ export async function apiFetchTenantOverview(
 
   const data: TenantOverviewData = {
     company: compJson.data.company,
+    subscription: compJson.data.subscription,
     rolesList,
     permissions,
     branches: compJson.data.branches ?? [],
@@ -918,4 +955,364 @@ export async function apiSubmitLeaveRequest(
   });
   const json = await res.json();
   if (!res.ok) throw new Error(json?.message ?? 'Failed to submit request');
+}
+
+// ==========================================
+// Client Subscription Invoices
+// ==========================================
+
+export async function apiFetchCompanyInvoices(
+  token: string,
+  companyId: string
+): Promise<CompanyInvoiceItem[]> {
+  const res = await fetch(`${API_BASE_URL}/company/invoices`, {
+    headers: tenantHeaders(token, companyId)
+  });
+  const json = await res.json().catch(() => null);
+  if (!res.ok) throw new Error(json?.message ?? 'Failed to fetch invoices');
+  return (json?.data ?? []) as CompanyInvoiceItem[];
+}
+
+// ==========================================
+// Platform Superadmin API
+// ==========================================
+
+export type PlatformPlanType = 'per_seat' | 'monthly' | 'yearly';
+
+export interface PlatformOwnerSummary {
+  id: string;
+  name: string;
+  username: string;
+  email: string | null;
+  phone: string | null;
+  isActive?: boolean;
+}
+
+export interface PlatformCompanyItem {
+  id: string;
+  name: string;
+  slug: string;
+  subscriptionStatus: string;
+  effectiveStatus: 'trial' | 'active' | 'expired' | 'archived';
+  planType: PlatformPlanType;
+  priceIdr: number;
+  minSeats: number;
+  trialEndsAt: string | null;
+  currentPeriodEnd: string | null;
+  archivedAt: string | null;
+  contactName: string | null;
+  contactPhone: string | null;
+  notes: string | null;
+  createdAt: string;
+  updatedAt: string;
+  activeSeats: number;
+  billedSeats: number;
+  branchCount: number;
+  estimatedMonthlyIdr: number;
+  unpaidInvoicesCount?: number;
+  unpaidAmountIdr?: number;
+  owner: PlatformOwnerSummary | null;
+}
+
+export interface PlatformInvoiceItem extends CompanyInvoiceItem {
+  companyId: string;
+  companyName: string;
+  companySlug: string;
+}
+
+export interface PlatformCompanyDetail extends PlatformCompanyItem {
+  invoices: PlatformInvoiceItem[];
+}
+
+export interface PlatformOverviewData {
+  kpis: {
+    totalClients: number;
+    trialClients: number;
+    activeClients: number;
+    expiredClients: number;
+    archivedClients: number;
+    estimatedMrrIdr: number;
+    unpaidInvoicesCount: number;
+    unpaidTotalIdr: number;
+  };
+  expiringTrials: PlatformCompanyItem[];
+  unpaidInvoices: PlatformInvoiceItem[];
+}
+
+export interface PlatformUserItem {
+  id: string;
+  name: string;
+  username: string;
+  email: string | null;
+  phone: string | null;
+  isActive: boolean;
+  lastLoginAt: string | null;
+  createdAt: string;
+  isPlatformAdmin: boolean;
+  platformLevel: string | null;
+  companies: Array<{
+    companyId: string;
+    companyName: string;
+    companySlug: string;
+    isArchived: boolean;
+    roles: string[];
+  }>;
+}
+
+function platformHeaders(token: string, json = false): HeadersInit {
+  return {
+    Authorization: `Bearer ${token}`,
+    ...(json ? { 'Content-Type': 'application/json' } : {})
+  };
+}
+
+export async function apiFetchPlatformOverview(token: string): Promise<PlatformOverviewData> {
+  const res = await fetch(`${API_BASE_URL}/platform/overview`, {
+    headers: platformHeaders(token)
+  });
+  const json = await res.json().catch(() => null);
+  if (res.status === 401) throw new UnauthorizedError(json?.message ?? 'Session expired');
+  if (!res.ok) throw new Error(json?.message ?? 'Failed to load admin overview');
+  return json.data as PlatformOverviewData;
+}
+
+export async function apiFetchPlatformCompanies(token: string): Promise<PlatformCompanyItem[]> {
+  const res = await fetch(`${API_BASE_URL}/platform/companies`, {
+    headers: platformHeaders(token)
+  });
+  const json = await res.json().catch(() => null);
+  if (res.status === 401) throw new UnauthorizedError(json?.message ?? 'Session expired');
+  if (!res.ok) throw new Error(json?.message ?? 'Failed to load clients');
+  return (json.data ?? []) as PlatformCompanyItem[];
+}
+
+export async function apiFetchPlatformCompanyDetail(
+  token: string,
+  companyId: string
+): Promise<PlatformCompanyDetail> {
+  const res = await fetch(`${API_BASE_URL}/platform/companies/${encodeURIComponent(companyId)}`, {
+    headers: platformHeaders(token)
+  });
+  const json = await res.json().catch(() => null);
+  if (!res.ok) throw new Error(json?.message ?? 'Failed to load client details');
+  return json.data as PlatformCompanyDetail;
+}
+
+export async function apiCreatePlatformCompany(
+  token: string,
+  payload: {
+    companyName: string;
+    companySlug?: string;
+    planType: PlatformPlanType;
+    priceIdr: number;
+    minSeats: number;
+    trialDays?: number | null;
+    contactName?: string;
+    contactPhone?: string;
+    notes?: string;
+    headquartersName?: string;
+    ownerName: string;
+    ownerUsername: string;
+    ownerEmail?: string;
+    ownerPhone?: string;
+    ownerPassword?: string;
+  }
+): Promise<{
+  company: PlatformCompanyItem;
+  owner: PlatformOwnerSummary;
+  temporaryPassword: string | null;
+}> {
+  const res = await fetch(`${API_BASE_URL}/platform/companies`, {
+    method: 'POST',
+    headers: platformHeaders(token, true),
+    body: JSON.stringify(payload)
+  });
+  const json = await res.json().catch(() => null);
+  if (!res.ok) throw new Error(json?.message ?? 'Failed to create client');
+  return json.data;
+}
+
+export async function apiUpdatePlatformCompany(
+  token: string,
+  companyId: string,
+  payload: {
+    name?: string;
+    planType?: PlatformPlanType;
+    priceIdr?: number;
+    minSeats?: number;
+    contactName?: string | null;
+    contactPhone?: string | null;
+    notes?: string | null;
+  }
+): Promise<void> {
+  const res = await fetch(`${API_BASE_URL}/platform/companies/${encodeURIComponent(companyId)}`, {
+    method: 'PATCH',
+    headers: platformHeaders(token, true),
+    body: JSON.stringify(payload)
+  });
+  const json = await res.json().catch(() => null);
+  if (!res.ok) throw new Error(json?.message ?? 'Failed to update client');
+}
+
+export async function apiSetCompanyTrial(
+  token: string,
+  companyId: string,
+  payload: { days?: number | null; endsAt?: string | null }
+): Promise<void> {
+  const res = await fetch(
+    `${API_BASE_URL}/platform/companies/${encodeURIComponent(companyId)}/trial`,
+    {
+      method: 'POST',
+      headers: platformHeaders(token, true),
+      body: JSON.stringify(payload)
+    }
+  );
+  const json = await res.json().catch(() => null);
+  if (!res.ok) throw new Error(json?.message ?? 'Failed to set trial');
+}
+
+export async function apiActivatePlatformCompany(
+  token: string,
+  companyId: string,
+  payload: { periodEnd?: string | null } = {}
+): Promise<void> {
+  const res = await fetch(
+    `${API_BASE_URL}/platform/companies/${encodeURIComponent(companyId)}/activate`,
+    {
+      method: 'POST',
+      headers: platformHeaders(token, true),
+      body: JSON.stringify(payload)
+    }
+  );
+  const json = await res.json().catch(() => null);
+  if (!res.ok) throw new Error(json?.message ?? 'Failed to activate client');
+}
+
+export async function apiExpirePlatformCompany(token: string, companyId: string): Promise<void> {
+  const res = await fetch(
+    `${API_BASE_URL}/platform/companies/${encodeURIComponent(companyId)}/expire`,
+    {
+      method: 'POST',
+      headers: platformHeaders(token)
+    }
+  );
+  const json = await res.json().catch(() => null);
+  if (!res.ok) throw new Error(json?.message ?? 'Failed to expire client');
+}
+
+export async function apiArchivePlatformCompany(token: string, companyId: string): Promise<void> {
+  const res = await fetch(
+    `${API_BASE_URL}/platform/companies/${encodeURIComponent(companyId)}/archive`,
+    {
+      method: 'POST',
+      headers: platformHeaders(token)
+    }
+  );
+  const json = await res.json().catch(() => null);
+  if (!res.ok) throw new Error(json?.message ?? 'Failed to archive client');
+}
+
+export async function apiRestorePlatformCompany(token: string, companyId: string): Promise<void> {
+  const res = await fetch(
+    `${API_BASE_URL}/platform/companies/${encodeURIComponent(companyId)}/restore`,
+    {
+      method: 'POST',
+      headers: platformHeaders(token)
+    }
+  );
+  const json = await res.json().catch(() => null);
+  if (!res.ok) throw new Error(json?.message ?? 'Failed to restore client');
+}
+
+export async function apiFetchPlatformInvoices(
+  token: string,
+  filters: { companyId?: string; status?: string } = {}
+): Promise<PlatformInvoiceItem[]> {
+  const params = new URLSearchParams();
+  if (filters.companyId) params.set('companyId', filters.companyId);
+  if (filters.status) params.set('status', filters.status);
+  const qs = params.toString();
+  const res = await fetch(`${API_BASE_URL}/platform/invoices${qs ? `?${qs}` : ''}`, {
+    headers: platformHeaders(token)
+  });
+  const json = await res.json().catch(() => null);
+  if (!res.ok) throw new Error(json?.message ?? 'Failed to load invoices');
+  return (json.data ?? []) as PlatformInvoiceItem[];
+}
+
+export async function apiCreatePlatformInvoice(
+  token: string,
+  companyId: string,
+  payload: {
+    periodStart: string;
+    periodEnd: string;
+    dueAt?: string;
+    amountOverride?: number | null;
+    notes?: string | null;
+  }
+): Promise<PlatformInvoiceItem> {
+  const res = await fetch(
+    `${API_BASE_URL}/platform/companies/${encodeURIComponent(companyId)}/invoices`,
+    {
+      method: 'POST',
+      headers: platformHeaders(token, true),
+      body: JSON.stringify(payload)
+    }
+  );
+  const json = await res.json().catch(() => null);
+  if (!res.ok) throw new Error(json?.message ?? 'Failed to create invoice');
+  return json.data as PlatformInvoiceItem;
+}
+
+export async function apiUpdatePlatformInvoice(
+  token: string,
+  invoiceId: string,
+  payload: { status: 'unpaid' | 'paid' | 'void'; notes?: string | null }
+): Promise<void> {
+  const res = await fetch(`${API_BASE_URL}/platform/invoices/${encodeURIComponent(invoiceId)}`, {
+    method: 'PATCH',
+    headers: platformHeaders(token, true),
+    body: JSON.stringify(payload)
+  });
+  const json = await res.json().catch(() => null);
+  if (!res.ok) throw new Error(json?.message ?? 'Failed to update invoice');
+}
+
+export async function apiFetchPlatformUsers(token: string): Promise<PlatformUserItem[]> {
+  const res = await fetch(`${API_BASE_URL}/platform/users`, {
+    headers: platformHeaders(token)
+  });
+  const json = await res.json().catch(() => null);
+  if (!res.ok) throw new Error(json?.message ?? 'Failed to load users');
+  return (json.data ?? []) as PlatformUserItem[];
+}
+
+export async function apiUpdatePlatformUserStatus(
+  token: string,
+  userId: string,
+  isActive: boolean
+): Promise<void> {
+  const res = await fetch(`${API_BASE_URL}/platform/users/${encodeURIComponent(userId)}`, {
+    method: 'PATCH',
+    headers: platformHeaders(token, true),
+    body: JSON.stringify({ isActive })
+  });
+  const json = await res.json().catch(() => null);
+  if (!res.ok) throw new Error(json?.message ?? 'Failed to update user status');
+}
+
+export async function apiResetPlatformUserPassword(
+  token: string,
+  userId: string
+): Promise<{ userId: string; username: string; temporaryPassword: string }> {
+  const res = await fetch(
+    `${API_BASE_URL}/platform/users/${encodeURIComponent(userId)}/reset-password`,
+    {
+      method: 'POST',
+      headers: platformHeaders(token)
+    }
+  );
+  const json = await res.json().catch(() => null);
+  if (!res.ok) throw new Error(json?.message ?? 'Failed to reset user password');
+  return json.data;
 }

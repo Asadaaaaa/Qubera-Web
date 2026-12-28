@@ -1,6 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { toast } from 'sonner';
 import { AppSidebar, type NavSection } from '@/components/app-sidebar';
+import { SubscriptionBanner } from '@/components/subscription-banner';
+import { AdminClientsView } from '@/components/views/admin/admin-clients-view';
+import { AdminInvoicesView } from '@/components/views/admin/admin-invoices-view';
+import { AdminOverviewView } from '@/components/views/admin/admin-overview-view';
+import { AdminUsersView } from '@/components/views/admin/admin-users-view';
 import { LandingPage } from '@/components/landing-page';
 import { LoginPage } from '@/components/login-page';
 import { SiteHeader } from '@/components/site-header';
@@ -37,7 +42,12 @@ export default function App() {
   const { route, search, navigate } = useAppRouter();
   const isDemoMode = new URLSearchParams(search).get('demo') === '1';
   const [session, setSession] = useState<SessionData | null>(() => loadSession());
-  const [activeSection, setActiveSection] = useState<NavSection>('personal-overview');
+  const [activeSection, setActiveSection] = useState<NavSection>(() => {
+    const initial = loadSession();
+    if (initial?.user.isPlatformAdmin && !initial.activeCompanyId) return 'admin-overview';
+    return 'personal-overview';
+  });
+  const [adminRefreshKey, setAdminRefreshKey] = useState(0);
   const [overview, setOverview] = useState<TenantOverviewData | null>(null);
   const [loadingOverview, setLoadingOverview] = useState(false);
   const [isOnline, setIsOnline] = useState(() =>
@@ -216,7 +226,11 @@ export default function App() {
 
   function handleAuthenticated(nextSession: SessionData) {
     setSession(nextSession);
-    setActiveSection('personal-overview');
+    const defaultSection: NavSection =
+      nextSession.user.isPlatformAdmin && !nextSession.activeCompanyId
+        ? 'admin-overview'
+        : 'personal-overview';
+    setActiveSection(defaultSection);
     navigate('/dashboard', true);
   }
 
@@ -262,15 +276,28 @@ export default function App() {
     'billing:manage'
   ];
   const permissions = overview?.permissions ?? [];
+  const hasCompany = Boolean(session.activeCompanyId && session.companies.length > 0);
+  const isAdminSection =
+    activeSection === 'admin-overview' ||
+    activeSection === 'admin-clients' ||
+    activeSection === 'admin-invoices' ||
+    activeSection === 'admin-users';
+  const isSubscriptionExpired = Boolean(
+    overview?.subscription?.isReadOnly || overview?.company.effectiveStatus === 'expired'
+  );
+  const canWrite = isOnline && !isSubscriptionExpired;
+
   const hasManagementAccess =
-    !overview || permissions.some((p) => MANAGEMENT_PERMS.includes(p));
+    session.user.isPlatformAdmin ||
+    !overview ||
+    permissions.some((p) => MANAGEMENT_PERMS.includes(p));
 
   if (overview && !hasManagementAccess) {
     return (
       <EmployeeWorkspace
         session={session}
         overview={overview}
-        isOnline={isOnline}
+        isOnline={canWrite}
         onSwitchCompany={handleSwitchCompany}
         onLogout={handleLogout}
       />
@@ -290,14 +317,42 @@ export default function App() {
       <SidebarInset>
         <SiteHeader
           activeSection={activeSection}
-          companyName={overview?.company.name}
+          companyName={
+            isAdminSection
+              ? t('nav.groupAdminConsole')
+              : (overview?.company.name ?? (hasCompany ? undefined : t('nav.platformAdmin')))
+          }
           isOnline={isOnline}
           isRefreshing={loadingOverview}
-          onRefresh={() => void refreshOverview()}
+          onRefresh={() => {
+            if (isAdminSection) setAdminRefreshKey((k) => k + 1);
+            else void refreshOverview();
+          }}
           onSelectSection={setActiveSection}
         />
 
-        {!overview ? (
+        {!isAdminSection && isSubscriptionExpired && overview && (
+          <SubscriptionBanner companyName={overview.company.name} />
+        )}
+
+        {activeSection === 'admin-overview' && session.user.isPlatformAdmin ? (
+          <AdminOverviewView
+            token={session.token}
+            refreshKey={adminRefreshKey}
+            onOpenClients={() => setActiveSection('admin-clients')}
+            onOpenInvoices={() => setActiveSection('admin-invoices')}
+          />
+        ) : activeSection === 'admin-clients' && session.user.isPlatformAdmin ? (
+          <AdminClientsView token={session.token} refreshKey={adminRefreshKey} />
+        ) : activeSection === 'admin-invoices' && session.user.isPlatformAdmin ? (
+          <AdminInvoicesView token={session.token} refreshKey={adminRefreshKey} />
+        ) : activeSection === 'admin-users' && session.user.isPlatformAdmin ? (
+          <AdminUsersView
+            token={session.token}
+            currentUserId={session.user.id}
+            refreshKey={adminRefreshKey}
+          />
+        ) : !overview ? (
           <div className="p-4 lg:p-6 space-y-4">
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
               {Array.from({ length: 4 }).map((_, i) => (
@@ -318,7 +373,7 @@ export default function App() {
             session={session}
             companyId={overview.company.id}
             companyName={overview.company.name}
-            isOnline={isOnline}
+            isOnline={canWrite}
             onOpenSettings={
               permissions.includes('branches:manage')
                 ? () => setActiveSection('hr-attendance-settings')
@@ -330,7 +385,7 @@ export default function App() {
             token={session.token}
             companyId={overview.company.id}
             overview={overview}
-            isOnline={isOnline}
+            isOnline={canWrite}
             onRefresh={refreshOverview}
           />
         ) : activeSection === 'employees' ? (
@@ -339,7 +394,7 @@ export default function App() {
             companyId={overview.company.id}
             currentUserId={session.user.id}
             overview={overview}
-            isOnline={isOnline}
+            isOnline={canWrite}
             onRefresh={refreshOverview}
           />
         ) : activeSection === 'roles' ? (
@@ -347,7 +402,7 @@ export default function App() {
             token={session.token}
             companyId={overview.company.id}
             overview={overview}
-            isOnline={isOnline}
+            isOnline={canWrite}
             onRefresh={refreshOverview}
           />
         ) : activeSection === 'hr-monitor' ? (
@@ -356,7 +411,7 @@ export default function App() {
             companyId={overview.company.id}
             overview={overview}
             permissions={permissions}
-            isOnline={isOnline}
+            isOnline={canWrite}
           />
         ) : activeSection === 'hr-attendance-settings' ? (
           <AttendanceView
@@ -364,14 +419,14 @@ export default function App() {
             companyId={overview.company.id}
             overview={overview}
             permissions={permissions}
-            isOnline={isOnline}
+            isOnline={canWrite}
             mode="settings"
           />
         ) : activeSection === 'account' ? (
           <AccountView session={session} overview={overview} />
         ) : activeSection === 'billing' ? (
           <AccountView session={session} overview={overview} initialTab="subscription" />
-        ) : (
+        ) : isAdminSection ? null : (
           <RoadmapView section={activeSection} overview={overview} />
         )}
       </SidebarInset>

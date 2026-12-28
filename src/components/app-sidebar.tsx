@@ -5,6 +5,7 @@ import {
   CalendarClock,
   ChevronRight,
   ChevronsUpDown,
+  FileText,
   GitBranch,
   KeyRound,
   Languages,
@@ -57,6 +58,10 @@ import type { SessionData } from '@/lib/api';
 import { useI18n, type TranslationKey } from '@/lib/i18n';
 
 export type NavSection =
+  | 'admin-overview'
+  | 'admin-clients'
+  | 'admin-invoices'
+  | 'admin-users'
   | 'personal-overview'
   | 'personal-attendance'
   | 'branches'
@@ -72,6 +77,10 @@ export type NavSection =
   | 'account';
 
 export const navSectionGroupKey: Partial<Record<NavSection, TranslationKey>> = {
+  'admin-overview': 'nav.groupAdminConsole',
+  'admin-clients': 'nav.groupAdminConsole',
+  'admin-invoices': 'nav.groupAdminConsole',
+  'admin-users': 'nav.groupAdminConsole',
   'personal-overview': 'nav.groupPersonal',
   'personal-attendance': 'nav.groupPersonal',
   branches: 'nav.groupOrganization',
@@ -105,6 +114,19 @@ interface NavGroupConfig {
     requiredPermission?: string;
   }>;
 }
+
+const adminNavGroup: NavGroupConfig = {
+  key: 'admin',
+  labelKey: 'nav.groupAdminConsole',
+  icon: ShieldCheck,
+  defaultOpen: true,
+  items: [
+    { id: 'admin-overview', labelKey: 'nav.adminOverview', icon: LayoutDashboard },
+    { id: 'admin-clients', labelKey: 'nav.adminClients', icon: Building2 },
+    { id: 'admin-invoices', labelKey: 'nav.adminInvoices', icon: FileText },
+    { id: 'admin-users', labelKey: 'nav.adminUsers', icon: Users }
+  ]
+};
 
 const navGroups: NavGroupConfig[] = [
   {
@@ -162,14 +184,21 @@ export function AppSidebar({
   const { locale, setLocale, t } = useI18n();
   const { isMobile } = useSidebar();
 
-  const visibleGroups = navGroups
-    .map((group) => ({
-      ...group,
-      items: group.items.filter(
-        (item) => !item.requiredPermission || permissions.includes(item.requiredPermission)
-      )
-    }))
-    .filter((group) => group.items.length > 0);
+  const hasCompany = Boolean(session.activeCompanyId && session.companies.length > 0);
+  const tenantGroups = hasCompany
+    ? navGroups
+        .map((group) => ({
+          ...group,
+          items: group.items.filter(
+            (item) => !item.requiredPermission || permissions.includes(item.requiredPermission)
+          )
+        }))
+        .filter((group) => group.items.length > 0)
+    : [];
+
+  const visibleGroups = session.user.isPlatformAdmin
+    ? [adminNavGroup, ...tenantGroups]
+    : tenantGroups;
 
   const activeCompany = session.companies.find(
     (c) => c.companyId === session.activeCompanyId
@@ -181,56 +210,70 @@ export function AppSidebar({
       <SidebarHeader>
         <SidebarMenu>
           <SidebarMenuItem>
-            <DropdownMenu>
-              <DropdownMenuTrigger asChild>
-                <SidebarMenuButton
-                  size="lg"
-                  className="data-[state=open]:bg-sidebar-accent data-[state=open]:text-sidebar-accent-foreground"
-                >
-                  <div className="bg-sidebar-primary flex aspect-square size-8 items-center justify-center rounded-lg p-1.5">
-                    <QuberaLogo inverted className="size-full" />
-                  </div>
-                  <div className="grid flex-1 text-left text-sm leading-tight">
-                    <span className="truncate font-medium">
-                      {activeCompany?.companyName ?? t('common.appName')}
-                    </span>
-                    <span className="truncate text-xs text-muted-foreground capitalize">
-                      {activeCompany?.subscriptionStatus ?? 'workspace'} ·{' '}
-                      {activeCompany?.roles[0] ?? 'member'}
-                    </span>
-                  </div>
-                  <ChevronsUpDown className="ml-auto" />
-                </SidebarMenuButton>
-              </DropdownMenuTrigger>
-              <DropdownMenuContent
-                className="w-(--radix-dropdown-menu-trigger-width) min-w-60 rounded-lg"
-                align="start"
-                side={isMobile ? 'bottom' : 'right'}
-                sideOffset={4}
-              >
-                <DropdownMenuLabel className="text-xs text-muted-foreground">
-                  {t('nav.companiesHeader')}
-                </DropdownMenuLabel>
-                {session.companies.map((c, idx) => (
-                  <DropdownMenuItem
-                    key={c.companyId}
-                    onClick={() => onSwitchCompany(c.companyId)}
-                    className="gap-2 p-2 cursor-pointer"
+            {hasCompany ? (
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <SidebarMenuButton
+                    size="lg"
+                    className="data-[state=open]:bg-sidebar-accent data-[state=open]:text-sidebar-accent-foreground"
                   >
-                    <div className="flex size-6 items-center justify-center rounded-md border">
-                      <Building2 className="size-3.5 shrink-0" />
+                    <div className="bg-sidebar-primary flex aspect-square size-8 items-center justify-center rounded-lg p-1.5">
+                      <QuberaLogo inverted className="size-full" />
                     </div>
-                    <div className="grid flex-1 leading-tight">
-                      <span className="truncate text-sm font-medium">{c.companyName}</span>
-                      <span className="truncate text-[11px] text-muted-foreground">
-                        {c.employeeCode} · {c.roles.join(', ')}
+                    <div className="grid flex-1 text-left text-sm leading-tight">
+                      <span className="truncate font-medium">
+                        {activeCompany?.companyName ?? t('common.appName')}
+                      </span>
+                      <span className="truncate text-xs text-muted-foreground capitalize">
+                        {activeCompany?.subscriptionStatus ?? 'workspace'} ·{' '}
+                        {activeCompany?.roles[0] ?? 'member'}
                       </span>
                     </div>
-                    <DropdownMenuShortcut>⌘{idx + 1}</DropdownMenuShortcut>
-                  </DropdownMenuItem>
-                ))}
-              </DropdownMenuContent>
-            </DropdownMenu>
+                    <ChevronsUpDown className="ml-auto" />
+                  </SidebarMenuButton>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent
+                  className="w-(--radix-dropdown-menu-trigger-width) min-w-60 rounded-lg"
+                  align="start"
+                  side={isMobile ? 'bottom' : 'right'}
+                  sideOffset={4}
+                >
+                  <DropdownMenuLabel className="text-xs text-muted-foreground">
+                    {t('nav.companiesHeader')}
+                  </DropdownMenuLabel>
+                  {session.companies.map((c, idx) => (
+                    <DropdownMenuItem
+                      key={c.companyId}
+                      onClick={() => onSwitchCompany(c.companyId)}
+                      className="gap-2 p-2 cursor-pointer"
+                    >
+                      <div className="flex size-6 items-center justify-center rounded-md border">
+                        <Building2 className="size-3.5 shrink-0" />
+                      </div>
+                      <div className="grid flex-1 leading-tight">
+                        <span className="truncate text-sm font-medium">{c.companyName}</span>
+                        <span className="truncate text-[11px] text-muted-foreground">
+                          {c.employeeCode} · {c.roles.join(', ')}
+                        </span>
+                      </div>
+                      <DropdownMenuShortcut>⌘{idx + 1}</DropdownMenuShortcut>
+                    </DropdownMenuItem>
+                  ))}
+                </DropdownMenuContent>
+              </DropdownMenu>
+            ) : (
+              <SidebarMenuButton size="lg" className="cursor-default hover:bg-transparent">
+                <div className="bg-sidebar-primary flex aspect-square size-8 items-center justify-center rounded-lg p-1.5">
+                  <QuberaLogo inverted className="size-full" />
+                </div>
+                <div className="grid flex-1 text-left text-sm leading-tight">
+                  <span className="truncate font-medium">{t('common.appName')}</span>
+                  <span className="truncate text-xs text-muted-foreground">
+                    {t('nav.platformAdmin')}
+                  </span>
+                </div>
+              </SidebarMenuButton>
+            )}
           </SidebarMenuItem>
         </SidebarMenu>
       </SidebarHeader>

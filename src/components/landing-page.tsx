@@ -34,6 +34,9 @@ import type { AppRoute } from '@/lib/router';
 
 gsap.registerPlugin(ScrollTrigger);
 
+// B2B mode: pricing & per-seat estimator are hidden while keeping code intact.
+const SHOW_PRICING = false;
+
 interface LandingPageProps {
   isAuthenticated: boolean;
   onNavigate: (to: AppRoute, replace?: boolean, nextSearch?: string) => void;
@@ -442,7 +445,8 @@ export function LandingPage({ isAuthenticated, onNavigate }: LandingPageProps) {
               { id: '#features', label: t('landing.navFeatures') },
               { id: '#how-it-works', label: t('landing.navHowItWorks') },
               { id: '#modules', label: t('landing.navModules') },
-              { id: '#pricing', label: t('landing.navPricing') }
+              ...(SHOW_PRICING ? [{ id: '#pricing', label: t('landing.navPricing') }] : []),
+              ...(!SHOW_PRICING ? [{ id: '#contact-sales', label: t('landing.navContact') }] : [])
             ].map((item) => (
               <button
                 key={item.id}
@@ -883,7 +887,8 @@ export function LandingPage({ isAuthenticated, onNavigate }: LandingPageProps) {
           </div>
         </section>
 
-        {/* 9. PRICING SECTION — Real Per-Seat Pricing + Interactive Estimator + Try Demo / Ask For Trial */}
+        {/* 9. PRICING SECTION — Hidden in B2B mode (code preserved behind SHOW_PRICING flag) */}
+        {SHOW_PRICING && (
         <section id="pricing" className="mx-auto max-w-6xl px-6 pb-20">
           <div className="split-reveal relative overflow-hidden rounded-3xl border border-border bg-card p-8 md:p-12">
             <div className="relative grid gap-10 lg:grid-cols-[0.88fr_1.12fr] items-center">
@@ -1024,6 +1029,53 @@ export function LandingPage({ isAuthenticated, onNavigate }: LandingPageProps) {
             </div>
           </div>
         </section>
+        )}
+
+        {/* B2B CONTACT SALES SECTION — Shown while pricing is hidden */}
+        {!SHOW_PRICING && (
+          <section id="contact-sales" className="mx-auto max-w-6xl px-6 pb-20">
+            <div className="split-reveal relative overflow-hidden rounded-3xl border border-border bg-card p-8 md:p-12">
+              <div className="mx-auto max-w-2xl text-center space-y-5">
+                <Badge variant="outline" className="rounded-full text-[11px]">
+                  {t('landing.b2bEyebrow')}
+                </Badge>
+                <h2 className="text-3xl sm:text-4xl font-medium tracking-[-0.03em] leading-[1.1]">
+                  {t('landing.b2bTitle')}
+                </h2>
+                <p className="text-sm text-muted-foreground leading-relaxed">
+                  {t('landing.b2bDesc')}
+                </p>
+                <div className="flex flex-wrap items-center justify-center gap-3 pt-2">
+                  <Button asChild size="lg" className="rounded-full px-7 gap-2">
+                    <a
+                      href={trialWhatsappUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      title="wa.me/6285891851126"
+                    >
+                      <MessageCircle className="size-4" />
+                      <span>{t('landing.b2bWhatsappCta')}</span>
+                    </a>
+                  </Button>
+                  <Button
+                    type="button"
+                    size="lg"
+                    variant="outline"
+                    className="rounded-full px-7 gap-2"
+                    onClick={() =>
+                      isAuthenticated
+                        ? onNavigate('/dashboard')
+                        : onNavigate('/login', false, '?demo=1')
+                    }
+                  >
+                    <span>{t('landing.pricingTryDemo')}</span>
+                    <ArrowRight className="size-4" />
+                  </Button>
+                </div>
+              </div>
+            </div>
+          </section>
+        )}
       </main>
 
       {/* 10. MONUMENTAL FOOTER */}
@@ -1062,7 +1114,8 @@ export function LandingPage({ isAuthenticated, onNavigate }: LandingPageProps) {
                   { id: '#features', label: t('landing.navFeatures') },
                   { id: '#how-it-works', label: t('landing.navHowItWorks') },
                   { id: '#modules', label: t('landing.navModules') },
-                  { id: '#pricing', label: t('landing.navPricing') }
+                  ...(SHOW_PRICING ? [{ id: '#pricing', label: t('landing.navPricing') }] : []),
+                  ...(!SHOW_PRICING ? [{ id: '#contact-sales', label: t('landing.navContact') }] : [])
                 ].map((item) => (
                   <button
                     key={item.id}

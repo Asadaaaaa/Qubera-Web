@@ -55,12 +55,12 @@ export function DashboardMockup({ compact = false, className = '' }: DashboardMo
       foot2: isId ? 'Override grant/deny aktif' : 'Per-user overrides supported'
     },
     {
-      label: isId ? 'Estimasi Tagihan' : 'Est. Monthly Bill',
-      value: 'Rp 675.000',
-      badge: 'TRIAL',
+      label: isId ? 'Tingkat Kehadiran' : 'Attendance Rate',
+      value: '96%',
+      badge: isId ? 'Bulan ini' : 'This month',
       badgeIcon: Wallet,
-      foot1: isId ? '45 seat × Rp15.000' : '45 seats × Rp15,000',
-      foot2: isId ? 'Min. 5 seat · Midtrans' : 'Min. 5 seats · Midtrans'
+      foot1: isId ? 'Tepat waktu 43 pegawai' : '43 employees on time',
+      foot2: isId ? '2 izin / cuti disetujui' : '2 approved leave requests'
     }
   ];
 

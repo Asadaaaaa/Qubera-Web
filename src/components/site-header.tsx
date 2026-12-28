@@ -24,6 +24,10 @@ import { SidebarTrigger } from '@/components/ui/sidebar';
 import { useI18n, type TranslationKey } from '@/lib/i18n';
 
 const sectionTitleKeys: Record<NavSection, TranslationKey> = {
+  'admin-overview': 'title.adminOverview',
+  'admin-clients': 'title.adminClients',
+  'admin-invoices': 'title.adminInvoices',
+  'admin-users': 'title.adminUsers',
   'personal-overview': 'title.overview',
   'personal-attendance': 'title.attendance',
   branches: 'title.branches',
