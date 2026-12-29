@@ -36,6 +36,8 @@ interface AccountViewProps {
   session: SessionData;
   overview: TenantOverviewData;
   initialTab?: AccountTab;
+  activeTab?: AccountTab;
+  onTabChange?: (tab: AccountTab) => void;
 }
 
 interface InvoiceRow {
@@ -64,11 +66,19 @@ const accountNavItems: Array<{
 export function AccountView({
   session,
   overview,
-  initialTab = 'account'
+  initialTab = 'account',
+  activeTab: controlledTab,
+  onTabChange
 }: AccountViewProps) {
   const { theme, toggleTheme } = useTheme();
   const { locale, setLocale, t } = useI18n();
-  const [activeTab, setActiveTab] = useState<AccountTab>(initialTab);
+  const [internalTab, setInternalTab] = useState<AccountTab>(initialTab);
+  const activeTab = controlledTab ?? internalTab;
+
+  const setActiveTab = (next: AccountTab) => {
+    setInternalTab(next);
+    onTabChange?.(next);
+  };
   const [rawInvoices, setRawInvoices] = useState<CompanyInvoiceItem[]>([]);
 
   useEffect(() => {
