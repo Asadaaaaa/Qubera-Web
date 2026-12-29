@@ -112,11 +112,6 @@ export function LoginPage({ demoMode = false, onAuthenticated, onBackHome }: Log
                 <CardDescription>{t('auth.loginDesc')}</CardDescription>
               </CardHeader>
               <CardContent>
-                {demoMode && (
-                  <div className="mb-4 rounded-md border border-border bg-muted/60 px-3 py-2 text-xs text-muted-foreground">
-                    {t('auth.demoPrefilled')}
-                  </div>
-                )}
                 <form onSubmit={handleLogin} className="grid gap-4">
                   <div className="grid gap-2">
                     <Label htmlFor="login-identity">{t('auth.identityLabel')}</Label>
