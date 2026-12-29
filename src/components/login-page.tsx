@@ -13,7 +13,6 @@ import { ThreeField } from '@/components/landing/three-field';
 import { LanguageSwitcher } from '@/components/language-switcher';
 import { QuberaLogo } from '@/components/qubera-logo';
 import { useTheme } from '@/components/ThemeProvider';
-import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import {
   Card,
@@ -77,7 +76,7 @@ export function LoginPage({ demoMode = false, onAuthenticated, onBackHome }: Log
   }
 
   return (
-    <div className="grid min-h-svh lg:grid-cols-[7fr_3fr] bg-background text-foreground">
+    <div className="grid min-h-svh lg:grid-cols-[6fr_4fr] bg-background text-foreground">
       <div className="flex flex-col gap-4 p-6 md:p-10">
         <div className="flex items-center justify-between">
           <button
@@ -89,9 +88,6 @@ export function LoginPage({ demoMode = false, onAuthenticated, onBackHome }: Log
               <QuberaLogo inverted className="size-full" />
             </div>
             <span>{t('common.appName')}</span>
-            <Badge variant="secondary" className="text-[11px] font-medium">
-              {t('common.webErp')}
-            </Badge>
           </button>
 
           <div className="flex items-center gap-2">
@@ -174,15 +170,11 @@ export function LoginPage({ demoMode = false, onAuthenticated, onBackHome }: Log
                 <span>{t('auth.backHome')}</span>
               </Button>
             </div>
-
-            <p className="text-center text-xs text-muted-foreground">
-              {t('auth.offlineNotice')}
-            </p>
           </div>
         </div>
       </div>
 
-      <div className="relative hidden lg:flex flex-col justify-between overflow-hidden border-l border-border bg-muted/30 p-7 xl:p-8">
+      <div className="relative hidden lg:flex flex-col justify-between overflow-hidden border-l border-border bg-muted/30 p-8 xl:p-10">
         <ThreeField
           theme={theme}
           variant="hero"
@@ -193,13 +185,7 @@ export function LoginPage({ demoMode = false, onAuthenticated, onBackHome }: Log
           className="pointer-events-none absolute inset-0 bg-gradient-to-b from-background/50 via-background/15 to-background/60"
         />
 
-        <div className="relative z-10 flex items-center gap-2">
-          <Badge variant="outline" className="bg-background/85 text-[11px]">
-            {t('auth.heroBadge')}
-          </Badge>
-        </div>
-
-        <div className="relative z-10 space-y-5">
+        <div className="relative z-10 my-auto max-w-md space-y-5">
           <div className="space-y-2.5">
             <h2 className="text-2xl font-semibold tracking-tight leading-tight">
               {t('auth.heroTitle')}
