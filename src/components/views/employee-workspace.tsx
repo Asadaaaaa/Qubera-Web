@@ -39,6 +39,10 @@ interface EmployeeWorkspaceProps {
   session: SessionData;
   overview: TenantOverviewData;
   isOnline: boolean;
+  activeSection?: 'personal-overview' | 'personal-attendance' | 'account';
+  onSelectSection?: (section: 'personal-overview' | 'personal-attendance' | 'account') => void;
+  accountTab?: 'account' | 'subscription' | 'preferences' | 'security';
+  onAccountTabChange?: (tab: 'account' | 'subscription' | 'preferences' | 'security') => void;
   onSwitchCompany: (companyId: string) => void;
   onLogout: () => void;
 }
@@ -56,12 +60,36 @@ export function EmployeeWorkspace({
   session,
   overview,
   isOnline,
+  activeSection,
+  onSelectSection,
+  accountTab,
+  onAccountTabChange,
   onSwitchCompany,
   onLogout
 }: EmployeeWorkspaceProps) {
   const { theme, toggleTheme } = useTheme();
   const { locale, setLocale, t } = useI18n();
-  const [activeTab, setActiveTab] = useState('overview');
+  const [internalTab, setInternalTab] = useState('overview');
+  const activeTab = activeSection
+    ? activeSection === 'personal-attendance'
+      ? 'check-in'
+      : activeSection === 'account'
+        ? 'account'
+        : 'overview'
+    : internalTab;
+
+  const setActiveTab = (next: string) => {
+    setInternalTab(next);
+    if (onSelectSection) {
+      onSelectSection(
+        next === 'check-in'
+          ? 'personal-attendance'
+          : next === 'account'
+            ? 'account'
+            : 'personal-overview'
+      );
+    }
+  };
   const [attendance, setAttendance] = useState<AttendanceOverviewData | null>(null);
   const [loading, setLoading] = useState(true);
 
@@ -227,7 +255,12 @@ export function EmployeeWorkspace({
 
           <TabsContent value="account">
             <div className="-m-4 lg:-m-6">
-              <AccountView session={session} overview={overview} />
+              <AccountView
+                session={session}
+                overview={overview}
+                activeTab={accountTab}
+                onTabChange={onAccountTabChange}
+              />
             </div>
           </TabsContent>
         </Tabs>

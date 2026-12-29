@@ -11,7 +11,7 @@ import { LoginPage } from '@/components/login-page';
 import { SiteHeader } from '@/components/site-header';
 import { SidebarInset, SidebarProvider } from '@/components/ui/sidebar';
 import { Skeleton } from '@/components/ui/skeleton';
-import { AccountView } from '@/components/views/account-view';
+import { AccountView, type AccountTab } from '@/components/views/account-view';
 import { AttendanceView } from '@/components/views/attendance-view';
 import { BranchesView } from '@/components/views/branches-view';
 import { EmployeeMonitorView } from '@/components/views/employee-monitor-view';
@@ -35,18 +35,46 @@ import {
   type TenantOverviewData
 } from '@/lib/api';
 import { useI18n } from '@/lib/i18n';
-import { useAppRouter } from '@/lib/router';
+import {
+  ACCOUNT_TAB_PATHS,
+  parseDashboardPath,
+  sectionToPath,
+  useAppRouter
+} from '@/lib/router';
 
 export default function App() {
   const { t } = useI18n();
-  const { route, search, navigate } = useAppRouter();
+  const { route, pathname, search, navigate } = useAppRouter();
   const isDemoMode = new URLSearchParams(search).get('demo') === '1';
   const [session, setSession] = useState<SessionData | null>(() => loadSession());
-  const [activeSection, setActiveSection] = useState<NavSection>(() => {
-    const initial = loadSession();
-    if (initial?.user.isPlatformAdmin && !initial.activeCompanyId) return 'admin-overview';
-    return 'personal-overview';
-  });
+  const defaultSectionFor = useCallback(
+    (s: SessionData | null): NavSection =>
+      s?.user.isPlatformAdmin && !s.activeCompanyId
+        ? 'admin-overview'
+        : 'personal-overview',
+    []
+  );
+  const parsedPath = parseDashboardPath(pathname);
+  const activeSection: NavSection =
+    parsedPath.section ?? defaultSectionFor(session);
+  const activeAccountTab: AccountTab =
+    parsedPath.accountTab ??
+    (activeSection === 'billing' ? 'subscription' : 'account');
+
+  const selectSection = useCallback(
+    (section: NavSection, replace = false) => {
+      navigate(sectionToPath(section), replace);
+    },
+    [navigate]
+  );
+
+  const selectAccountTab = useCallback(
+    (tab: AccountTab) => {
+      navigate(ACCOUNT_TAB_PATHS[tab]);
+    },
+    [navigate]
+  );
+
   const [adminRefreshKey, setAdminRefreshKey] = useState(0);
   const [overview, setOverview] = useState<TenantOverviewData | null>(null);
   const [loadingOverview, setLoadingOverview] = useState(false);
@@ -65,20 +93,43 @@ export default function App() {
     };
   }, []);
 
-  // Route guards: /dashboard requires auth, /login redirects to /dashboard if authenticated
+  // Dynamic browser tab title per route
   useEffect(() => {
+    if (route === '/dashboard') {
+      document.title = 'Qubera | Dashboard';
+    } else if (route === '/login') {
+      document.title = 'Qubera | Sign In';
+    } else {
+      document.title = 'Qubera | Next-Gen ERP';
+    }
+  }, [route]);
+
+  // Route guards: /dashboard requires auth, /login redirects to default dashboard route,
+  // and bare, unknown, or disallowed /dashboard/* paths normalize to the default section URL.
+  useEffect(() => {
+    const hasCo = Boolean(session?.activeCompanyId && session.companies.length > 0);
+    const sec = parsedPath.section;
+    const isAdminSec =
+      sec === 'admin-overview' ||
+      sec === 'admin-clients' ||
+      sec === 'admin-invoices' ||
+      sec === 'admin-users';
+
     if (route === '/dashboard' && !session) {
       navigate('/login', true);
     } else if (route === '/login' && session) {
-      navigate('/dashboard', true);
+      navigate(sectionToPath(defaultSectionFor(session)), true);
+    } else if (route === '/dashboard' && session) {
+      if (!sec || (isAdminSec && !session.user.isPlatformAdmin) || (!isAdminSec && !hasCo)) {
+        navigate(sectionToPath(defaultSectionFor(session)), true);
+      }
     }
-  }, [route, session, navigate]);
+  }, [route, session, parsedPath.section, defaultSectionFor, navigate]);
 
   const forceExpireLogout = useCallback(async () => {
     const refreshToken = session?.refreshToken;
     setSession(null);
     setOverview(null);
-    setActiveSection('personal-overview');
     navigate('/login', true);
     toast.info(t('common.sessionExpired'));
     await apiLogout(refreshToken);
@@ -226,19 +277,13 @@ export default function App() {
 
   function handleAuthenticated(nextSession: SessionData) {
     setSession(nextSession);
-    const defaultSection: NavSection =
-      nextSession.user.isPlatformAdmin && !nextSession.activeCompanyId
-        ? 'admin-overview'
-        : 'personal-overview';
-    setActiveSection(defaultSection);
-    navigate('/dashboard', true);
+    navigate(sectionToPath(defaultSectionFor(nextSession)), true);
   }
 
   async function handleLogout() {
     const refreshToken = session?.refreshToken;
     setSession(null);
     setOverview(null);
-    setActiveSection('personal-overview');
     navigate('/login', true);
     await apiLogout(refreshToken);
   }
@@ -298,6 +343,16 @@ export default function App() {
         session={session}
         overview={overview}
         isOnline={canWrite}
+        activeSection={
+          activeSection === 'personal-attendance'
+            ? 'personal-attendance'
+            : activeSection === 'account' || activeSection === 'billing'
+              ? 'account'
+              : 'personal-overview'
+        }
+        onSelectSection={(sec) => selectSection(sec)}
+        accountTab={activeAccountTab}
+        onAccountTabChange={selectAccountTab}
         onSwitchCompany={handleSwitchCompany}
         onLogout={handleLogout}
       />
@@ -310,7 +365,7 @@ export default function App() {
         session={session}
         permissions={permissions}
         activeSection={activeSection}
-        onSelectSection={setActiveSection}
+        onSelectSection={(sec) => selectSection(sec)}
         onSwitchCompany={handleSwitchCompany}
         onLogout={handleLogout}
       />
@@ -328,7 +383,7 @@ export default function App() {
             if (isAdminSection) setAdminRefreshKey((k) => k + 1);
             else void refreshOverview();
           }}
-          onSelectSection={setActiveSection}
+          onSelectSection={(sec) => selectSection(sec)}
         />
 
         {!isAdminSection && isSubscriptionExpired && overview && (
@@ -339,8 +394,8 @@ export default function App() {
           <AdminOverviewView
             token={session.token}
             refreshKey={adminRefreshKey}
-            onOpenClients={() => setActiveSection('admin-clients')}
-            onOpenInvoices={() => setActiveSection('admin-invoices')}
+            onOpenClients={() => selectSection('admin-clients')}
+            onOpenInvoices={() => selectSection('admin-invoices')}
           />
         ) : activeSection === 'admin-clients' && session.user.isPlatformAdmin ? (
           <AdminClientsView token={session.token} refreshKey={adminRefreshKey} />
@@ -366,7 +421,7 @@ export default function App() {
             session={session}
             companyId={overview.company.id}
             companyName={overview.company.name}
-            onGoToAttendance={() => setActiveSection('personal-attendance')}
+            onGoToAttendance={() => selectSection('personal-attendance')}
           />
         ) : activeSection === 'personal-attendance' ? (
           <PersonalAttendanceView
@@ -376,7 +431,7 @@ export default function App() {
             isOnline={canWrite}
             onOpenSettings={
               permissions.includes('branches:manage')
-                ? () => setActiveSection('hr-attendance-settings')
+                ? () => selectSection('hr-attendance-settings')
                 : undefined
             }
           />
@@ -423,9 +478,19 @@ export default function App() {
             mode="settings"
           />
         ) : activeSection === 'account' ? (
-          <AccountView session={session} overview={overview} />
+          <AccountView
+            session={session}
+            overview={overview}
+            activeTab={activeAccountTab}
+            onTabChange={selectAccountTab}
+          />
         ) : activeSection === 'billing' ? (
-          <AccountView session={session} overview={overview} initialTab="subscription" />
+          <AccountView
+            session={session}
+            overview={overview}
+            activeTab="subscription"
+            onTabChange={selectAccountTab}
+          />
         ) : isAdminSection ? null : (
           <RoadmapView section={activeSection} overview={overview} />
         )}

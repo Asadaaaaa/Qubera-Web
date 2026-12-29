@@ -1701,10 +1701,6 @@ export function I18nProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     localStorage.setItem(STORAGE_KEY, locale);
     document.documentElement.lang = locale;
-    document.title =
-      locale === 'en'
-        ? 'Qubera — HR, Attendance & Payroll'
-        : 'Qubera — HR, Kehadiran & Penggajian';
   }, [locale]);
 
   const setLocale = (next: Locale) => setLocaleState(next);
