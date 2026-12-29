@@ -2,7 +2,6 @@ import { useEffect, useState, type FormEvent } from 'react';
 import {
   ArrowLeft,
   Building2,
-  CheckCircle2,
   Clock,
   Moon,
   Shield,
@@ -214,11 +213,6 @@ export function LoginPage({ demoMode = false, onAuthenticated, onBackHome }: Log
               );
             })}
           </div>
-        </div>
-
-        <div className="relative z-10 flex items-center gap-2 text-[11px] text-muted-foreground">
-          <CheckCircle2 className="size-3.5 text-foreground" />
-          <span>{t('auth.techFooter')}</span>
         </div>
       </div>
     </div>
